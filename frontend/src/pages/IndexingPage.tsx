@@ -10,6 +10,7 @@ export default function IndexingPage() {
   const [jobs, setJobs] = useState<IndexingJob[]>([]);
   const [selectedVault, setSelectedVault] = useState("");
   const [indexTarget, setIndexTarget] = useState<Vault | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<IndexingJob | null>(null);
   const [stats, setStats] = useState<DocumentStats | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
 
@@ -48,6 +49,18 @@ export default function IndexingPage() {
       loadJobs();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to cancel job", "error");
+    }
+  };
+
+  const handleDeleteJob = async () => {
+    if (!deleteTarget) return;
+    try {
+      await api.deleteIndexingJob(deleteTarget.id);
+      toast("Job deleted", "success");
+      setDeleteTarget(null);
+      loadJobs();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to delete job", "error");
     }
   };
 
@@ -153,6 +166,7 @@ export default function IndexingPage() {
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-semibold text-text-primary">Job History</h2>
         <select
+          aria-label="Filter jobs by vault"
           value={selectedVault}
           onChange={(e) => setSelectedVault(e.target.value)}
           className="border border-border-primary bg-surface-secondary text-text-primary rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-accent"
@@ -165,7 +179,15 @@ export default function IndexingPage() {
       </div>
 
       <div className="bg-surface-secondary border border-border-primary rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm table-fixed">
+          <colgroup>
+            <col className="w-24" />
+            <col className="w-32" />
+            <col className="w-40" />
+            <col />
+            <col className="w-20" />
+            <col className="w-32" />
+          </colgroup>
           <thead className="bg-surface-tertiary border-b border-border-primary">
             <tr>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Status</th>
@@ -184,10 +206,10 @@ export default function IndexingPage() {
                     {job.status}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-text-primary">
+                <td className="px-4 py-3 text-text-primary truncate">
                   {vaults.find((v) => v.id === job.vault_id)?.name || job.vault_id.slice(0, 8)}
                 </td>
-                <td className="px-4 py-3 text-text-muted">
+                <td className="px-4 py-3 text-text-muted text-xs">
                   {job.started_at ? new Date(job.started_at).toLocaleString() : "-"}
                 </td>
                 <td className="px-4 py-3">
@@ -201,37 +223,43 @@ export default function IndexingPage() {
                         </>
                       )}
                     </div>
-                    {job.status === "running" && job.files_total > 0 && (
-                      <div className="w-full bg-surface-tertiary rounded-full h-1.5">
-                        <div 
-                          className="bg-accent h-1.5 rounded-full transition-all duration-300"
-                          style={{ width: `${Math.min(100, (job.documents_processed / job.files_total) * 100)}%` }}
-                        />
-                      </div>
-                    )}
-                    {job.current_file && job.status === "running" && (
-                      <div className="flex items-center gap-1 text-xs text-accent">
-                        <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <span className="truncate max-w-md" title={job.current_file}>
-                          {job.current_file.split('/').pop()}
+                    {/* Progress bar is always rendered to hold its space */}
+                    <div className="w-full bg-surface-tertiary rounded-full h-1.5">
+                      <div
+                        className="bg-accent h-1.5 rounded-full transition-all duration-300"
+                        style={{
+                          width: job.status === "running" && job.files_total > 0
+                            ? `${Math.min(100, (job.documents_processed / job.files_total) * 100)}%`
+                            : job.status === "completed" ? "100%" : "0%",
+                          opacity: job.status === "running" || job.status === "completed" ? 1 : 0,
+                        }}
+                      />
+                    </div>
+                    {/* Current file — always occupies one line to prevent layout shift */}
+                    <div className="flex items-center gap-1 text-xs min-h-[1rem]">
+                      {job.current_file && job.status === "running" ? (
+                        <>
+                          <svg className="w-3 h-3 animate-spin shrink-0 text-accent" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          <span className="truncate text-accent" title={job.current_file}>
+                            {job.current_file.split("/").pop()}
+                          </span>
+                        </>
+                      ) : job.error_message ? (
+                        <span className="truncate text-danger" title={job.error_message}>
+                          {job.error_message}
                         </span>
-                      </div>
-                    )}
-                    {job.error_message && (
-                      <div className="text-xs text-danger" title={job.error_message}>
-                        {job.error_message}
-                      </div>
-                    )}
+                      ) : null}
+                    </div>
                   </div>
                 </td>
                 <td className="px-4 py-3 text-text-muted font-mono text-xs">
                   {job.commit_sha ? job.commit_sha.slice(0, 7) : "-"}
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {job.status === "running" && (
                       <button
                         onClick={() => handleCancelJob(job.id)}
@@ -248,6 +276,15 @@ export default function IndexingPage() {
                         title="Resume/retry indexing"
                       >
                         Retry
+                      </button>
+                    )}
+                    {(job.status === "completed" || job.status === "failed") && (
+                      <button
+                        onClick={() => setDeleteTarget(job)}
+                        className="text-xs text-text-muted hover:text-danger font-medium transition-colors"
+                        title="Delete job record"
+                      >
+                        Delete
                       </button>
                     )}
                   </div>
@@ -269,6 +306,15 @@ export default function IndexingPage() {
         confirmLabel="Start Indexing"
         onConfirm={handleIndex}
         onCancel={() => setIndexTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete Job Record"
+        message={`Delete this ${deleteTarget?.status} job record from ${deleteTarget?.started_at ? new Date(deleteTarget.started_at).toLocaleString() : "unknown time"}? This cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={handleDeleteJob}
+        onCancel={() => setDeleteTarget(null)}
       />
     </div>
   );

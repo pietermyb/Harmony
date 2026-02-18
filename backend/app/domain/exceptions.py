@@ -23,3 +23,8 @@ class DocumentNotFound(DomainError):
 class IndexingAlreadyRunning(DomainError):
     def __init__(self, vault_name: str) -> None:
         super().__init__(f"Indexing already running for vault: {vault_name}")
+
+
+class IndexingCancelled(DomainError):
+    def __init__(self) -> None:
+        super().__init__("Indexing cancelled by user")

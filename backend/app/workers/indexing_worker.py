@@ -11,6 +11,20 @@ logger = logging.getLogger(__name__)
 _running_vaults: set[UUID] = set()
 _lock = asyncio.Lock()
 
+# Vault IDs for which cancellation has been requested via the API.
+# One job runs per vault, so keying by vault_id is sufficient.
+# The _index_files loop checks this set before processing each file.
+_cancelled_vaults: set[UUID] = set()
+
+
+def request_vault_cancellation(vault_id: UUID) -> None:
+    """Signal the running worker for *vault_id* to stop after the current file."""
+    _cancelled_vaults.add(vault_id)
+
+
+def is_vault_cancelled(vault_id: UUID) -> bool:
+    return vault_id in _cancelled_vaults
+
 
 async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
     """Run indexing for a vault as a background asyncio task.
@@ -34,7 +48,9 @@ async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
 
     async with async_session_factory() as session:
         try:
-            service = _build_indexing_service(session)
+            service = _build_indexing_service(
+                session, is_cancelled=lambda: is_vault_cancelled(vault_id)
+            )
             await service.run_full_index(vault_id, resume=resume)
             # Final commit for completion status
             await session.commit()
@@ -42,6 +58,7 @@ async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
             await session.rollback()
             logger.exception("Indexing task failed for vault %s", vault_id)
         finally:
+            _cancelled_vaults.discard(vault_id)
             async with _lock:
                 _running_vaults.discard(vault_id)
 
@@ -50,7 +67,7 @@ def is_vault_indexing(vault_id: UUID) -> bool:
     return vault_id in _running_vaults
 
 
-def _build_indexing_service(session):
+def _build_indexing_service(session, is_cancelled=None):
     """Build an IndexingService with fresh adapter instances using the provided session."""
     from app.adapters.docling.processor import DoclingProcessor
     from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder
@@ -84,4 +101,5 @@ def _build_indexing_service(session):
             api_version=settings.CLASSIFICATION_API_VERSION,
             deployment=settings.CLASSIFICATION_DEPLOYMENT,
         ),
+        is_cancelled=is_cancelled,
     )

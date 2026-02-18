@@ -5,12 +5,13 @@ from __future__ import annotations
 import gc
 import json
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
 from app.domain.entities import Document, IndexingJob, IndexingStatus, MetadataExtraction, Vault
-from app.domain.exceptions import IndexingAlreadyRunning, VaultNotFound
+from app.domain.exceptions import IndexingAlreadyRunning, IndexingCancelled, VaultNotFound
 from app.domain.protocols import (
     DocProcessorPort,
     DocumentRepository,
@@ -40,6 +41,7 @@ class IndexingService:
         repo_cache_dir: str = "/data/repo-cache",
         session=None,
         classification_service: ClassificationService | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> None:
         self._git = git
         self._processor = processor
@@ -51,6 +53,7 @@ class IndexingService:
         self._repo_cache_dir = repo_cache_dir
         self._session = session
         self._classification_service = classification_service
+        self._is_cancelled = is_cancelled or (lambda: False)
 
     # ------------------------------------------------------------------
     # Full index
@@ -375,6 +378,9 @@ class IndexingService:
         files_err = 0
 
         for file_path in files:
+            if self._is_cancelled():
+                raise IndexingCancelled()
+
             try:
                 # Update job to show current file being processed
                 job.current_file = file_path

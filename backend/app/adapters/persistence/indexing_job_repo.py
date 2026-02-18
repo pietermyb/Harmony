@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities import IndexingJob, IndexingStatus
@@ -52,6 +52,13 @@ class IndexingJobRepositoryPG:
         stmt = stmt.offset(offset).limit(limit)
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
+
+    async def delete(self, job_id: UUID) -> bool:
+        result = await self._session.execute(
+            delete(IndexingJobModel).where(IndexingJobModel.id == job_id)
+        )
+        await self._session.flush()
+        return result.rowcount > 0
 
     async def update(self, job: IndexingJob) -> IndexingJob:
         await self._session.execute(
