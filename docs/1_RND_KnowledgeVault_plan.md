@@ -15,8 +15,7 @@ The entire stack runs as Docker containers orchestrated via `docker-compose.yml`
 | Layer | Technology |
 |---|---|
 | Document Processing | Docling (HybridChunker) |
-| Embeddings | OpenAI API (`text-embedding-3-small` default, `text-embedding-ada-002` supported) |
-| LLM (optional) | OpenAI GPT-5 — available for RAG answer generation |
+| Embeddings | Azure OpenAI via BackbaseGPT Model Proxy (`text-embedding-3-small` default, `text-embedding-ada-002` supported) |
 | Vector Store | PostgreSQL 16 + pgVector |
 | Backend API | Python 3.12 + FastAPI |
 | MCP Server | fastapi-mcp (mounted on FastAPI) |
@@ -139,7 +138,7 @@ Vaults (registered at runtime):
   │   │   │   └── processor.py        # DoclingProcessor implements DocProcessorPort
   │   │   ├── embeddings/
   │   │   │   ├── __init__.py
-  │   │   │   └── openai_embedder.py  # OpenAIEmbedder implements EmbeddingPort
+  │   │   │   └── azure_openai_embedder.py  # AzureOpenAIEmbedder implements EmbeddingPort
   │   │   ├── git/
   │   │   │   ├── __init__.py
   │   │   │   └── client.py           # GitClient implements GitPort
@@ -282,17 +281,20 @@ Vaults (registered at runtime):
 - [ ] **2.2.6** Handle Docling errors gracefully: log failures, skip unprocessable files, continue pipeline
 - [ ] **2.2.7** Add unit tests in `backend/tests/unit/adapters/test_docling_processor.py` with sample `.adoc` test documents (plain, with tables, with includes, with xref cross-references)
 
-### Story 2.3: Embedding Service (OpenAI)
+### Story 2.3: Embedding Service (Azure OpenAI via BackbaseGPT Model Proxy)
 
 - [ ] **2.3.1** Add `openai` to `requirements.txt`
-- [ ] **2.3.2** Create `backend/app/adapters/embeddings/openai_embedder.py` with class `OpenAIEmbedder` implementing `EmbeddingPort`:
-  - `__init__(api_key, model_name)` — initialise `openai.AsyncOpenAI` client
-  - `embed_text(text: str) -> list[float]` — returns 1536-dim vector via OpenAI API
+- [ ] **2.3.2** Create `backend/app/adapters/embeddings/azure_openai_embedder.py` with class `AzureOpenAIEmbedder` implementing `EmbeddingPort`:
+  - `__init__(endpoint, api_key, api_version, deployment)` — initialise `openai.AzureOpenAI` client pointing at BackbaseGPT Model Proxy
+  - `embed_text(text: str) -> list[float]` — returns 1536-dim vector via Azure OpenAI embeddings API
   - `embed_batch(texts: list[str]) -> list[list[float]]` — batch embedding (API accepts up to 2048 inputs)
-- [ ] **2.3.3** Make model name configurable via `config.py` (default: `text-embedding-3-small`, also supports `text-embedding-ada-002`)
-- [ ] **2.3.4** Add retry logic with exponential backoff for OpenAI rate limits (429) and transient errors
-- [ ] **2.3.5** Add `OPENAI_API_KEY` to config and `.env.example`
-- [ ] **2.3.6** Add unit tests in `backend/tests/unit/adapters/test_openai_embedder.py` (mock OpenAI client)
+  - Azure API format: `POST {endpoint}/openai/deployments/{deployment}/embeddings?api-version={api_version}` with `Api-Key` header
+- [ ] **2.3.3** Make deployment name configurable via `config.py`:
+  - `EMBEDDING_DEPLOYMENT` (default: `text-embedding-3-small`, also supports `text-embedding-ada-002`)
+  - Both produce 1536-dim vectors
+- [ ] **2.3.4** Add retry logic with exponential backoff for rate limits (429) and transient errors
+- [ ] **2.3.5** Add `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION` to config and `.env.example`
+- [ ] **2.3.6** Add unit tests in `backend/tests/unit/adapters/test_azure_openai_embedder.py` (mock AzureOpenAI client)
 
 ### Story 2.4: Indexing Pipeline Orchestrator
 
@@ -324,7 +326,7 @@ Vaults (registered at runtime):
   - Include all API routers
 - [ ] **3.1.2** Create `backend/app/config.py` using `pydantic-settings`:
   - **Platform-level settings only** (vault-specific config lives in the DB):
-  - `DATABASE_URL`, `OPENAI_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `REPO_CACHE_DIR`, `CHUNK_MAX_TOKENS`
+  - `DATABASE_URL`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION`, `EMBEDDING_DEPLOYMENT`, `EMBEDDING_DIM`, `REPO_CACHE_DIR`, `CHUNK_MAX_TOKENS`
   - `AUTO_SEED_VAULTS` (bool, default `true`) — seed default vault(s) from `seed_vaults.json` on first startup
   - Load from environment / `.env`
 - [ ] **3.1.3** Create `backend/seed_vaults.json` — default vault definitions seeded on first start:

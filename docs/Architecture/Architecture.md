@@ -148,7 +148,7 @@ backend/
 │   │   │   └── processor.py        # DoclingProcessor implements DocProcessorPort
 │   │   ├── embeddings/
 │   │   │   ├── __init__.py
-│   │   │   └── openai_embedder.py   # OpenAIEmbedder implements EmbeddingPort
+│   │   │   └── azure_openai_embedder.py  # AzureOpenAIEmbedder implements EmbeddingPort
 │   │   ├── git/
 │   │   │   ├── __init__.py
 │   │   │   └── client.py           # GitClient implements GitPort
@@ -346,11 +346,11 @@ Adapters implement the domain protocols and are the only layer that touches thir
 | Adapter | Implements | External Dependency |
 |---|---|---|
 | `DocumentRepositoryPG` | `DocumentRepository` | SQLAlchemy + asyncpg + pgvector |
-| `OpenAIEmbedder` | `EmbeddingPort` | openai Python SDK |
+| `AzureOpenAIEmbedder` | `EmbeddingPort` | openai Python SDK (`AzureOpenAI` client) via BackbaseGPT Model Proxy |
 | `DoclingProcessor` | `DocProcessorPort` | docling, docling-core |
 | `GitClient` | `GitPort` | asyncio subprocess (git CLI) |
 
-> **Available OpenAI models**: `text-embedding-3-small` (1536-dim, default), `text-embedding-ada-002` (1536-dim). GPT-5 is available for optional RAG answer generation.
+> **Embedding provider**: Azure OpenAI via **BackbaseGPT Model Proxy** (`https://oai.stg.azure.backbase.eu`). Available deployments: `text-embedding-3-small` (1536-dim, default), `text-embedding-ada-002` (1536-dim). The adapter uses the `AzureOpenAI` client from the `openai` Python SDK — not direct OpenAI.
 
 ### 3.5 API Layer — Thin Transport
 
@@ -415,7 +415,12 @@ def get_document_repo(session: AsyncSession = Depends(get_db_session)) -> Docume
     return DocumentRepositoryPG(session)
 
 def get_embedder(settings: Settings = Depends(get_settings)) -> EmbeddingPort:
-    return OpenAIEmbedder(api_key=settings.OPENAI_API_KEY, model=settings.EMBEDDING_MODEL)
+    return AzureOpenAIEmbedder(
+        endpoint=settings.AZURE_OPENAI_ENDPOINT,
+        api_key=settings.AZURE_OPENAI_API_KEY,
+        api_version=settings.AZURE_OPENAI_API_VERSION,
+        deployment=settings.EMBEDDING_DEPLOYMENT,
+    )
 
 def get_vault_service(
     vault_repo: VaultRepository = Depends(get_vault_repo),
@@ -783,10 +788,11 @@ All configuration is externalised via environment variables loaded through `pyda
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://vault:vault@db:5432/knowledgevault` | Async DB connection |
-| `OPENAI_API_KEY` | *(required)* | OpenAI API key for embeddings (and optional GPT-5 RAG) |
-| `EMBEDDING_MODEL` | `text-embedding-3-small` | OpenAI model (`text-embedding-3-small` or `text-embedding-ada-002`) |
-| `EMBEDDING_DIM` | `1536` | Must match chosen model |
-| `LLM_MODEL` | `gpt-5` | OpenAI LLM for optional RAG answer generation |
+| `AZURE_OPENAI_ENDPOINT` | `https://oai.stg.azure.backbase.eu` | BackbaseGPT Model Proxy endpoint (Azure OpenAI compatible) |
+| `AZURE_OPENAI_API_KEY` | *(required)* | API key for the Azure OpenAI proxy |
+| `AZURE_OPENAI_API_VERSION` | `2023-05-15` | Azure OpenAI API version |
+| `EMBEDDING_DEPLOYMENT` | `text-embedding-3-small` | Azure deployment name (`text-embedding-3-small` or `text-embedding-ada-002`) |
+| `EMBEDDING_DIM` | `1536` | Must match chosen deployment |
 | `CHUNK_MAX_TOKENS` | `512` | HybridChunker token limit |
 | `REPO_CACHE_DIR` | `/data/repo-cache` | Root mount point for cloned repos (each vault gets a subdirectory) |
 | `AUTO_SEED_VAULTS` | `true` | Seed default vault(s) on first startup if the `vaults` table is empty |
