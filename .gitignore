@@ -1,0 +1,57 @@
+# =========================
+# Cloned external repos (not ours to track)
+# =========================
+documentation/
+
+# =========================
+# Cursor / SpecStory
+# =========================
+.specstory/
+
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.eggs/
+
+# =========================
+# Node / Frontend
+# =========================
+node_modules/
+.next/
+dist/
+
+# =========================
+# Environment & secrets
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Docker volumes / data
+# =========================
+pgdata/
+repo-cache/
+
+# =========================
+# IDE & editors
+# =========================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# =========================
+# OS
+# =========================
+.DS_Store
+Thumbs.db
