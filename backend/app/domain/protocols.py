@@ -63,7 +63,11 @@ class DocumentRepository(Protocol):
 
 class EmbeddingPort(Protocol):
     async def embed_text(self, text: str) -> list[float]: ...
-    async def embed_batch(self, texts: list[str]) -> list[list[float]]: ...
+    async def embed_batch(
+        self,
+        texts: list[str],
+        status_callback: object = None,
+    ) -> list[list[float]]: ...
 
 
 class DocProcessorPort(Protocol):

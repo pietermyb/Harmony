@@ -382,9 +382,12 @@ class IndexingService:
                 raise IndexingCancelled()
 
             try:
-                # Update job to show current file being processed
+                # Update job to show current file being processed and commit immediately
+                # so the UI sees progress within the next poll cycle (every 5 s)
                 job.current_file = file_path
                 await self._job_repo.update(job)
+                if self._session:
+                    await self._session.commit()
 
                 metadata = self._file_discovery.extract_metadata(
                     file_path, vault.metadata_extraction, cache_dir, vault.docs_base_url
@@ -430,12 +433,27 @@ class IndexingService:
                     except Exception:
                         logger.warning("AI classification failed for %s", file_path, exc_info=True)
 
+                # Callback surfaced by the embedder's tenacity before_sleep hook
+                async def _on_embed_retry(message: str) -> None:
+                    job.current_file = message
+                    await self._job_repo.update(job)
+                    if self._session:
+                        await self._session.commit()
+
                 # Process chunks in smaller groups to reduce memory usage
                 MAX_CHUNKS_PER_FILE = 50
                 for chunk_group_start in range(0, len(chunks), MAX_CHUNKS_PER_FILE):
                     chunk_group = chunks[chunk_group_start:chunk_group_start + MAX_CHUNKS_PER_FILE]
                     texts = [c.text for c in chunk_group]
-                    embeddings = await self._embedder.embed_batch(texts)
+                    embeddings = await self._embedder.embed_batch(
+                        texts, status_callback=_on_embed_retry
+                    )
+                    # Restore current_file after a retry message was displayed
+                    if job.current_file != file_path:
+                        job.current_file = file_path
+                        await self._job_repo.update(job)
+                        if self._session:
+                            await self._session.commit()
 
                     for chunk, emb in zip(chunk_group, embeddings):
                         doc = Document(
