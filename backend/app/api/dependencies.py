@@ -72,8 +72,11 @@ def get_vault_service(
 def get_search_service(
     document_repo: DocumentRepositoryPG = Depends(get_document_repo),
     embedder: AzureOpenAIEmbedder = Depends(get_embedder),
+    vault_repo: VaultRepositoryPG = Depends(get_vault_repo),
 ) -> SearchService:
-    return SearchService(document_repo=document_repo, embedder=embedder)
+    return SearchService(
+        document_repo=document_repo, embedder=embedder, vault_repo=vault_repo
+    )
 
 
 def get_document_service(

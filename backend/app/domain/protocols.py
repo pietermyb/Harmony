@@ -46,6 +46,12 @@ class DocumentRepository(Protocol):
     async def get_facets(
         self, vault_ids: list[UUID] | None = None
     ) -> dict[str, list[str]]: ...
+    async def suggest_titles(
+        self,
+        prefix: str,
+        vault_ids: list[UUID] | None = None,
+        limit: int = 10,
+    ) -> list[dict[str, str]]: ...
     async def count(self, vault_id: UUID | None = None) -> int: ...
 
 

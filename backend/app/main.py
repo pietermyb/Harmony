@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +18,7 @@ from app.adapters.persistence.vault_repo import VaultRepositoryPG
 from app.api import api_router
 from app.config import settings
 from app.domain.entities import MetadataExtraction, SourceType, Vault
+from app.workers.indexing_worker import start_indexing_task
 
 logger = logging.getLogger(__name__)
 
@@ -31,21 +34,29 @@ async def lifespan(app: FastAPI):
     await init_db()
     logger.info("Database initialised")
 
+    seeded_vault_ids: list[UUID] = []
     if settings.AUTO_SEED_VAULTS:
-        await _seed_default_vaults()
+        seeded_vault_ids = await _seed_default_vaults()
+
+    for vid in seeded_vault_ids:
+        logger.info("Auto-triggering indexing for newly seeded vault %s", vid)
+        asyncio.create_task(start_indexing_task(vid))
 
     yield
     logger.info("Shutting down Knowledge Vault")
 
 
-async def _seed_default_vaults() -> None:
+async def _seed_default_vaults() -> list[UUID]:
+    """Seed vaults from seed_vaults.json, return IDs of newly created git vaults."""
     seed_file = Path(__file__).parent.parent / "seed_vaults.json"
     if not seed_file.exists():
         logger.info("No seed_vaults.json found, skipping vault seeding")
-        return
+        return []
 
     with open(seed_file) as f:
         vault_defs = json.load(f)
+
+    new_vault_ids: list[UUID] = []
 
     async with async_session_factory() as session:
         repo = VaultRepositoryPG(session)
@@ -68,10 +79,15 @@ async def _seed_default_vaults() -> None:
                     vdef.get("metadata_extraction", "none")
                 ),
             )
-            await repo.create(vault)
+            created = await repo.create(vault)
             logger.info("Seeded vault: %s", vault.name)
 
+            if created.source_type == SourceType.GIT and created.enabled:
+                new_vault_ids.append(created.id)
+
         await session.commit()
+
+    return new_vault_ids
 
 
 def create_app() -> FastAPI:

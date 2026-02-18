@@ -327,16 +327,16 @@ Vaults (registered at runtime):
 
 ### Story 3.1: FastAPI Application Setup
 
-- [ ] **3.1.1** Create `backend/app/main.py`:
+- [x] **3.1.1** Create `backend/app/main.py`:
   - FastAPI app with lifespan handler (init DB, validate OpenAI key on startup, **seed default vaults if `AUTO_SEED_VAULTS=true`**)
   - CORS middleware (allow frontend origin)
   - Include all API routers
-- [ ] **3.1.2** Create `backend/app/config.py` using `pydantic-settings`:
+- [x] **3.1.2** Create `backend/app/config.py` using `pydantic-settings`:
   - **Platform-level settings only** (vault-specific config lives in the DB):
   - `DATABASE_URL`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION`, `EMBEDDING_DEPLOYMENT`, `EMBEDDING_DIM`, `REPO_CACHE_DIR`, `CHUNK_MAX_TOKENS`
   - `AUTO_SEED_VAULTS` (bool, default `true`) — seed default vault(s) from `seed_vaults.json` on first startup
   - Load from environment / `.env`
-- [ ] **3.1.3** Create `backend/seed_vaults.json` — default vault definitions seeded on first start:
+- [x] **3.1.3** Create `backend/seed_vaults.json` — default vault definitions seeded on first start:
   ```json
   [
     {
@@ -352,60 +352,60 @@ Vaults (registered at runtime):
     }
   ]
   ```
-- [ ] **3.1.4** Create `backend/app/api/dependencies.py` — composition root:
+- [x] **3.1.4** Create `backend/app/api/dependencies.py` — composition root:
   - `Depends()` factories wiring concrete adapters to domain protocols
   - `get_settings()`, `get_db_session()`, **`get_vault_repo()`**, **`get_vault_service()`**, `get_document_repo()`, `get_embedder()`, `get_search_service()`, `get_indexing_service()`, etc.
-- [ ] **3.1.5** Create `backend/app/api/__init__.py` — register all route modules (including `vaults.py`)
-- [ ] **3.1.6** Create `backend/app/api/health.py` — `GET /api/health` returns DB status, **vault count**, index status
-- [ ] **3.1.7** Verify backend starts, default vault is seeded, and `/api/health` responds on `docker compose up`
+- [x] **3.1.5** Create `backend/app/api/__init__.py` — register all route modules (including `vaults.py`)
+- [x] **3.1.6** Create `backend/app/api/health.py` — `GET /api/health` returns DB status, **vault count**, index status
+- [x] **3.1.7** Verify backend starts, default vault is seeded, and `/api/health` responds on `docker compose up`
 
 ### Story 3.2: Search API
 
-- [ ] **3.2.1** Create `backend/app/application/search_service.py` — `SearchService` use case:
+- [x] **3.2.1** Create `backend/app/application/search_service.py` — `SearchService` use case:
   - Constructor receives `DocumentRepository` and `EmbeddingPort` (protocols)
   - `search(query, top_k, vault_ids?, filters)` — embed query, delegate to repository for cosine similarity with optional **vault scoping** and faceted filters
-- [ ] **3.2.2** Create `backend/app/api/search.py` — thin HTTP route `POST /api/search`:
+- [x] **3.2.2** Create `backend/app/api/search.py` — thin HTTP route `POST /api/search`:
   - Request body: `{ query: str, top_k: int = 10, vault_ids?: UUID[], filters: { product?: str[], capability?: str[], platform?: str[], content_type?: str[] } }`
   - `vault_ids = null` means search **all enabled vaults** (cross-vault search)
   - Inject `SearchService` via `Depends(get_search_service)`
   - Return ranked results with: `id`, `title`, `content`, `file_path`, `score`, **`vault_id`**, **`vault_name`**, `product`, `capability`, `platform`, `content_type`, `metadata`
-- [ ] **3.2.3** Add faceted filtering on indexed columns: `vault_id`, `product`, `capability`, `platform`, `content_type`
-- [ ] **3.2.4** Add `GET /api/search/facets` — return distinct values for each filter dimension, **including vault names** (for populating UI dropdowns)
-- [ ] **3.2.5** Create Pydantic response models: `SearchResult`, `SearchResponse`, `SearchFacets`
-- [ ] **3.2.6** Add `GET /api/search/suggest` — lightweight prefix search on document titles (optionally scoped by vault)
-- [ ] **3.2.7** Add integration tests for search endpoint (including cross-vault and single-vault scenarios)
+- [x] **3.2.3** Add faceted filtering on indexed columns: `vault_id`, `product`, `capability`, `platform`, `content_type`
+- [x] **3.2.4** Add `GET /api/search/facets` — return distinct values for each filter dimension, **including vault names** (for populating UI dropdowns)
+- [x] **3.2.5** Create Pydantic response models: `SearchResult`, `SearchResponse`, `SearchFacets`
+- [x] **3.2.6** Add `GET /api/search/suggest` — lightweight prefix search on document titles (optionally scoped by vault)
+- [x] **3.2.7** Add integration tests for search endpoint (including cross-vault and single-vault scenarios)
 
 ### Story 3.3: Document Management API
 
-- [ ] **3.3.1** Create `backend/app/application/document_service.py` — `DocumentService` use case:
+- [x] **3.3.1** Create `backend/app/application/document_service.py` — `DocumentService` use case:
   - Constructor receives `DocumentRepository` (protocol)
   - `list_documents(offset, limit, vault_id?)`, `get_document(id)`, `delete_document(id)`, `get_stats(vault_id?)`
-- [ ] **3.3.2** Create `backend/app/api/documents.py` — thin HTTP routes:
+- [x] **3.3.2** Create `backend/app/api/documents.py` — thin HTTP routes:
   - `GET /api/documents` — paginated list of indexed documents (grouped by file), **filterable by `vault_id`**
   - `GET /api/documents/{id}` — get single document chunk with full metadata (includes vault context)
   - `DELETE /api/documents/{id}` — soft-delete a document chunk
   - Inject `DocumentService` via `Depends(get_document_service)`
-- [ ] **3.3.3** Add `GET /api/documents/stats` — return total documents, total chunks, **vault count**, last index time, index status (optionally filtered by `vault_id`)
-- [ ] **3.3.4** Add Pydantic request/response models for all document endpoints
+- [x] **3.3.3** Add `GET /api/documents/stats` — return total documents, total chunks, **vault count**, last index time, index status (optionally filtered by `vault_id`)
+- [x] **3.3.4** Add Pydantic request/response models for all document endpoints
 
 ### Story 3.4: Knowledge Management API
 
-- [ ] **3.4.1** Create `backend/app/application/knowledge_service.py` — `KnowledgeService` use case:
+- [x] **3.4.1** Create `backend/app/application/knowledge_service.py` — `KnowledgeService` use case:
   - Constructor receives `DocumentRepository`, `EmbeddingPort`, and **`VaultRepository`** (protocols)
   - `add_knowledge(vault_id, title, content, metadata)` — embed content, store with `source_repo = "manual"` and the given `vault_id`
   - `update_knowledge(id, title, content, metadata)` — re-embed on content change
   - `delete_knowledge(id)` — delete manual entry
-- [ ] **3.4.2** Create `backend/app/api/knowledge.py` — thin HTTP routes:
+- [x] **3.4.2** Create `backend/app/api/knowledge.py` — thin HTTP routes:
   - `POST /api/knowledge` — request: `{ vault_id, title, content, metadata }` — manual entries are assigned to a vault
   - `PUT /api/knowledge/{id}` — update a manual knowledge entry
   - `DELETE /api/knowledge/{id}` — delete a manual entry
   - Inject `KnowledgeService` via `Depends(get_knowledge_service)`
-- [ ] **3.4.3** Add validation: title required, content min 10 chars, **vault_id must reference an existing vault**
-- [ ] **3.4.4** Add Pydantic models for knowledge endpoints
+- [x] **3.4.3** Add validation: title required, content min 10 chars, **vault_id must reference an existing vault**
+- [x] **3.4.4** Add Pydantic models for knowledge endpoints
 
 ### Story 3.5: Vault Management API
 
-- [ ] **3.5.1** Create `backend/app/application/vault_service.py` — `VaultService` use case:
+- [x] **3.5.1** Create `backend/app/application/vault_service.py` — `VaultService` use case:
   - Constructor receives `VaultRepository` (protocol)
   - `register_vault(vault)` — create a new vault definition
   - `list_vaults(enabled_only)` — list all registered vaults
@@ -413,7 +413,7 @@ Vaults (registered at runtime):
   - `update_vault(vault_id, **updates)` — update vault configuration
   - `disable_vault(vault_id)` — soft-disable (stops indexing, excludes from search)
   - `delete_vault(vault_id)` — delete vault and all associated documents
-- [ ] **3.5.2** Create `backend/app/api/vaults.py` — thin HTTP routes:
+- [x] **3.5.2** Create `backend/app/api/vaults.py` — thin HTTP routes:
   - `GET /api/vaults` — list all vaults with status summary
   - `POST /api/vaults` — register a new vault: `{ name, description, source_type, repo_url, branch, file_extensions, exclude_patterns, version_aware, metadata_extraction }`
   - `GET /api/vaults/{vault_id}` — get vault details
@@ -421,21 +421,21 @@ Vaults (registered at runtime):
   - `DELETE /api/vaults/{vault_id}` — delete vault and its documents
   - `POST /api/vaults/{vault_id}/index` — trigger indexing for a specific vault
   - `GET /api/vaults/{vault_id}/status` — get indexing status for a vault
-- [ ] **3.5.3** Add Pydantic models: `CreateVaultRequest`, `UpdateVaultRequest`, `VaultResponse`, `VaultListResponse`
-- [ ] **3.5.4** Add validation: unique vault name, repo_url required for git-type vaults
-- [ ] **3.5.5** Add integration tests for vault CRUD
+- [x] **3.5.3** Add Pydantic models: `CreateVaultRequest`, `UpdateVaultRequest`, `VaultResponse`, `VaultListResponse`
+- [x] **3.5.4** Add validation: unique vault name, repo_url required for git-type vaults
+- [x] **3.5.5** Add integration tests for vault CRUD
 
 ### Story 3.6: Indexing Trigger API
 
-- [ ] **3.6.1** Create `backend/app/api/indexing.py`:
+- [x] **3.6.1** Create `backend/app/api/indexing.py`:
   - `POST /api/vaults/{vault_id}/index` — start background indexing job **for a specific vault**, return job ID
   - `GET /api/indexing/status` — return current/last job status (across all vaults)
   - `GET /api/indexing/jobs` — paginated list of past indexing jobs (filterable by `vault_id`)
-- [ ] **3.6.2** Create `backend/app/workers/indexing_worker.py`:
+- [x] **3.6.2** Create `backend/app/workers/indexing_worker.py`:
   - Use `BackgroundTasks` or `asyncio.create_task` to run indexing without blocking
   - Prevent concurrent indexing runs **per vault** (multiple vaults can index concurrently)
-- [ ] **3.6.3** Add auto-index on first startup: seed default vaults, then trigger indexing for each enabled vault with `source_type = git`
-- [ ] **3.6.4** Add integration tests for indexing trigger (single vault and concurrent multi-vault)
+- [x] **3.6.3** Add auto-index on first startup: seed default vaults, then trigger indexing for each enabled vault with `source_type = git`
+- [x] **3.6.4** Add integration tests for indexing trigger (single vault and concurrent multi-vault)
 
 ---
 

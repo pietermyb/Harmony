@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, model_validator
 
-from app.application.indexing_service import IndexingService
+from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.application.vault_service import VaultService
 from app.domain.entities import MetadataExtraction, SourceType, Vault
 from app.domain.exceptions import DomainError
+from app.workers.indexing_worker import is_vault_indexing, start_indexing_task
 
-from .dependencies import get_indexing_service, get_vault_service
+from .dependencies import get_job_repo, get_vault_service
 
 router = APIRouter(prefix="/vaults")
 
@@ -28,6 +28,12 @@ class CreateVaultRequest(BaseModel):
     exclude_patterns: list[str] = Field(default_factory=list)
     version_aware: bool = False
     metadata_extraction: str = "none"
+
+    @model_validator(mode="after")
+    def _validate_repo_url(self) -> "CreateVaultRequest":
+        if self.source_type == "git" and not self.repo_url:
+            raise ValueError("repo_url is required for git-type vaults")
+        return self
 
 
 class UpdateVaultRequest(BaseModel):
@@ -56,6 +62,11 @@ class VaultResponse(BaseModel):
     enabled: bool
     created_at: str
     updated_at: str
+
+
+class VaultListResponse(BaseModel):
+    vaults: list[VaultResponse]
+    total: int
 
 
 def _vault_to_response(vault: Vault) -> VaultResponse:
@@ -120,6 +131,40 @@ async def get_vault(
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+@router.get("/{vault_id}/status")
+async def get_vault_status(
+    vault_id: UUID,
+    service: VaultService = Depends(get_vault_service),
+    job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
+):
+    try:
+        vault = await service.get_vault(vault_id)
+    except DomainError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    latest_job = await job_repo.get_latest_by_vault(vault_id)
+    job_info = None
+    if latest_job:
+        job_info = {
+            "id": str(latest_job.id),
+            "status": latest_job.status.value,
+            "commit_sha": latest_job.commit_sha,
+            "started_at": latest_job.started_at.isoformat() if latest_job.started_at else None,
+            "completed_at": latest_job.completed_at.isoformat() if latest_job.completed_at else None,
+            "documents_processed": latest_job.documents_processed,
+            "files_total": latest_job.files_total,
+            "error_message": latest_job.error_message,
+        }
+
+    return {
+        "vault_id": str(vault.id),
+        "vault_name": vault.name,
+        "enabled": vault.enabled,
+        "indexing_in_progress": is_vault_indexing(vault_id),
+        "last_job": job_info,
+    }
+
+
 @router.put("/{vault_id}")
 async def update_vault(
     vault_id: UUID,
@@ -154,11 +199,20 @@ async def delete_vault(
 @router.post("/{vault_id}/index", status_code=202)
 async def trigger_indexing(
     vault_id: UUID,
-    background_tasks: BackgroundTasks,
-    indexing_service: IndexingService = Depends(get_indexing_service),
+    service: VaultService = Depends(get_vault_service),
 ):
     try:
-        background_tasks.add_task(indexing_service.run_full_index, vault_id)
-        return {"message": "Indexing started", "vault_id": str(vault_id)}
+        vault = await service.get_vault(vault_id)
     except DomainError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    if is_vault_indexing(vault_id):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Indexing already in progress for vault: {vault.name}",
+        )
+
+    import asyncio
+
+    asyncio.create_task(start_indexing_task(vault_id))
+    return {"message": "Indexing started", "vault_id": str(vault_id)}

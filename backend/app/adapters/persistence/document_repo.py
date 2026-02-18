@@ -168,6 +168,39 @@ class DocumentRepositoryPG:
 
         return facets
 
+    async def suggest_titles(
+        self,
+        prefix: str,
+        vault_ids: list[UUID] | None = None,
+        limit: int = 10,
+    ) -> list[dict[str, str]]:
+        stmt = (
+            select(
+                DocumentModel.title,
+                DocumentModel.file_path,
+                DocumentModel.vault_id,
+            )
+            .where(DocumentModel.title.ilike(f"{prefix}%"))
+            .where(DocumentModel.chunk_index == 0)
+            .distinct(DocumentModel.file_path)
+            .order_by(DocumentModel.file_path, DocumentModel.title)
+            .limit(limit)
+        )
+        if vault_ids:
+            stmt = stmt.where(DocumentModel.vault_id.in_(vault_ids))
+        else:
+            stmt = stmt.join(VaultModel).where(VaultModel.enabled.is_(True))
+
+        result = await self._session.execute(stmt)
+        return [
+            {
+                "title": row[0],
+                "file_path": row[1],
+                "vault_id": str(row[2]),
+            }
+            for row in result.all()
+        ]
+
     async def count(self, vault_id: UUID | None = None) -> int:
         stmt = select(func.count(DocumentModel.id))
         if vault_id:

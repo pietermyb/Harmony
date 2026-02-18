@@ -12,14 +12,13 @@ _running_vaults: set[UUID] = set()
 _lock = asyncio.Lock()
 
 
-async def start_indexing_task(
-    vault_id: UUID,
-    indexing_service_factory: callable,
-) -> None:
+async def start_indexing_task(vault_id: UUID) -> None:
     """Run indexing for a vault as a background asyncio task.
 
-    Prevents concurrent runs for the same vault while allowing
-    multiple vaults to index in parallel.
+    Creates its own database session and service instances so it is
+    independent of the HTTP request lifecycle.  Prevents concurrent
+    runs for the same vault while allowing multiple vaults to index
+    in parallel.
     """
     async with _lock:
         if vault_id in _running_vaults:
@@ -28,7 +27,7 @@ async def start_indexing_task(
         _running_vaults.add(vault_id)
 
     try:
-        service = indexing_service_factory()
+        service = _build_indexing_service()
         await service.run_full_index(vault_id)
     except Exception:
         logger.exception("Indexing task failed for vault %s", vault_id)
@@ -39,3 +38,35 @@ async def start_indexing_task(
 
 def is_vault_indexing(vault_id: UUID) -> bool:
     return vault_id in _running_vaults
+
+
+def _build_indexing_service():
+    """Build an IndexingService with fresh adapter instances (own DB session)."""
+    from app.adapters.docling.processor import DoclingProcessor
+    from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder
+    from app.adapters.git.client import GitClient
+    from app.adapters.persistence.database import async_session_factory
+    from app.adapters.persistence.document_repo import DocumentRepositoryPG
+    from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
+    from app.adapters.persistence.vault_repo import VaultRepositoryPG
+    from app.application.file_discovery import FileDiscovery
+    from app.application.indexing_service import IndexingService
+    from app.config import settings
+
+    session = async_session_factory()
+
+    return IndexingService(
+        git=GitClient(),
+        processor=DoclingProcessor(max_tokens=settings.CHUNK_MAX_TOKENS),
+        embedder=AzureOpenAIEmbedder(
+            endpoint=settings.AZURE_OPENAI_ENDPOINT,
+            api_key=settings.AZURE_OPENAI_API_KEY,
+            api_version=settings.AZURE_OPENAI_API_VERSION,
+            deployment=settings.EMBEDDING_DEPLOYMENT,
+        ),
+        document_repo=DocumentRepositoryPG(session),
+        vault_repo=VaultRepositoryPG(session),
+        job_repo=IndexingJobRepositoryPG(session),
+        file_discovery=FileDiscovery(),
+        repo_cache_dir=settings.REPO_CACHE_DIR,
+    )

@@ -124,6 +124,16 @@ class FakeDocumentRepo:
     async def get_facets(self, vault_ids=None):
         return {}
 
+    async def suggest_titles(self, prefix, vault_ids=None, limit=10):
+        docs = list(self._docs.values())
+        if vault_ids:
+            docs = [d for d in docs if d.vault_id in vault_ids]
+        matches = [d for d in docs if d.title.lower().startswith(prefix.lower()) and d.chunk_index == 0]
+        return [
+            {"title": d.title, "file_path": d.file_path, "vault_id": str(d.vault_id)}
+            for d in matches[:limit]
+        ]
+
     async def count(self, vault_id=None):
         if vault_id:
             return sum(1 for d in self._docs.values() if d.vault_id == vault_id)

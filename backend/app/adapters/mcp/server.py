@@ -12,5 +12,5 @@ def setup_mcp(app: FastAPI) -> FastApiMCP:
         name="knowledge-vault",
         description="RnD Knowledge Vault — multi-vault knowledge platform",
     )
-    mcp.mount()
+    mcp.mount_http()
     return mcp

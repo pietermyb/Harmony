@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from app.domain.entities import Document
-from app.domain.protocols import DocumentRepository, EmbeddingPort
+from app.domain.protocols import DocumentRepository, EmbeddingPort, VaultRepository
 
 
 class SearchService:
@@ -14,9 +13,11 @@ class SearchService:
         self,
         document_repo: DocumentRepository,
         embedder: EmbeddingPort,
+        vault_repo: VaultRepository,
     ) -> None:
         self._doc_repo = document_repo
         self._embedder = embedder
+        self._vault_repo = vault_repo
 
     async def search(
         self,
@@ -32,10 +33,18 @@ class SearchService:
             vault_ids=vault_ids,
             filters=filters,
         )
+
+        vault_names: dict[UUID, str] = {}
+        for doc, _ in results:
+            if doc.vault_id not in vault_names:
+                vault = await self._vault_repo.get_by_id(doc.vault_id)
+                vault_names[doc.vault_id] = vault.name if vault else ""
+
         return [
             {
                 "id": str(doc.id),
                 "vault_id": str(doc.vault_id),
+                "vault_name": vault_names.get(doc.vault_id, ""),
                 "title": doc.title,
                 "content": doc.content,
                 "file_path": doc.file_path,
@@ -53,3 +62,13 @@ class SearchService:
         self, vault_ids: list[UUID] | None = None
     ) -> dict[str, list[str]]:
         return await self._doc_repo.get_facets(vault_ids=vault_ids)
+
+    async def suggest(
+        self,
+        prefix: str,
+        vault_ids: list[UUID] | None = None,
+        limit: int = 10,
+    ) -> list[dict[str, str]]:
+        return await self._doc_repo.suggest_titles(
+            prefix=prefix, vault_ids=vault_ids, limit=limit
+        )
