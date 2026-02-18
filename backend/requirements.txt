@@ -9,10 +9,12 @@ sqlalchemy[asyncio]>=2.0.36
 asyncpg>=0.30.0
 pgvector>=0.3.6
 alembic>=1.14.0
+psycopg[pool]>=3.2.0
 
 # Embeddings
 openai>=1.58.0
 tenacity>=9.0.0
+azure-identity>=1.19.0
 
 # Document processing
 docling>=2.14.0

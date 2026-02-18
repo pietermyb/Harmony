@@ -63,8 +63,9 @@ async def _resolve_vault_ids(
 async def search_knowledge(
     query: str = Query(..., description="Natural language search query"),
     top_k: int = Query(5, ge=1, le=50, description="Maximum results to return"),
-    vault_names: list[str] | None = Query(
-        None, description="Filter to specific vault(s) by name"
+    vault_names: str | None = Query(
+        None, 
+        description="Comma-separated list of vault names to filter (e.g., 'backbase-io,internal-wiki'). Leave empty to search all vaults."
     ),
     product: str | None = Query(None, description="Filter by product name"),
     capability: str | None = Query(None, description="Filter by capability"),
@@ -75,7 +76,13 @@ async def search_knowledge(
     vault_service: VaultService = Depends(get_vault_service),
     memory_service: MemoryService = Depends(get_memory_service),
 ) -> dict[str, Any]:
-    vault_ids = await _resolve_vault_ids(vault_names, vault_service)
+    # Parse comma-separated vault names
+    vault_names_list = (
+        [name.strip() for name in vault_names.split(",") if name.strip()]
+        if vault_names
+        else None
+    )
+    vault_ids = await _resolve_vault_ids(vault_names_list, vault_service)
 
     filters: dict[str, list[str]] = {}
     if product:
