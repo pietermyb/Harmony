@@ -1,0 +1,91 @@
+export interface Vault {
+  id: string;
+  name: string;
+  description: string;
+  source_type: "git" | "local" | "manual";
+  repo_url: string | null;
+  branch: string;
+  file_extensions: string[];
+  exclude_patterns: string[];
+  version_aware: boolean;
+  metadata_extraction: "path_based" | "frontmatter" | "none";
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SearchResult {
+  id: string;
+  vault_id: string;
+  vault_name?: string;
+  title: string;
+  content: string;
+  file_path: string;
+  score: number;
+  product: string;
+  capability: string;
+  platform: string;
+  content_type: string;
+  metadata: Record<string, unknown>;
+}
+
+export interface SearchResponse {
+  results: SearchResult[];
+  query: string;
+  total: number;
+}
+
+export interface DocumentItem {
+  id: string;
+  vault_id: string;
+  file_path: string;
+  title: string;
+  content: string;
+  chunk_index: number;
+  product: string;
+  version: string;
+  capability: string;
+  platform: string;
+  content_type: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IndexingJob {
+  id: string;
+  vault_id: string;
+  status: "pending" | "running" | "completed" | "failed";
+  commit_sha: string;
+  started_at: string | null;
+  completed_at: string | null;
+  documents_processed: number;
+  files_total: number;
+  error_message: string;
+}
+
+export interface DocumentStats {
+  total_chunks: number;
+  total_files: number;
+  vault_count: number;
+}
+
+export interface SearchFacets {
+  product: string[];
+  capability: string[];
+  platform: string[];
+  content_type: string[];
+  vaults: string[];
+}
+
+export interface CreateVaultRequest {
+  name: string;
+  description?: string;
+  source_type?: string;
+  repo_url?: string;
+  branch?: string;
+  file_extensions?: string[];
+  exclude_patterns?: string[];
+  version_aware?: boolean;
+  metadata_extraction?: string;
+}

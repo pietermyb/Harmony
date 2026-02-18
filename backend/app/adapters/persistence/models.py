@@ -1,0 +1,129 @@
+"""SQLAlchemy ORM models mapping domain entities to database tables."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.config import settings
+
+from .database import Base
+
+
+class VaultModel(Base):
+    __tablename__ = "vaults"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    source_type: Mapped[str] = mapped_column(String(20), default="git")
+    repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    branch: Mapped[str] = mapped_column(String(255), default="main")
+    file_extensions: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), default=[".adoc"]
+    )
+    exclude_patterns: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), default=[]
+    )
+    version_aware: Mapped[bool] = mapped_column(Boolean, default=False)
+    metadata_extraction: Mapped[str] = mapped_column(
+        String(50), default="none"
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    documents: Mapped[list[DocumentModel]] = relationship(
+        back_populates="vault", cascade="all, delete-orphan"
+    )
+    indexing_jobs: Mapped[list[IndexingJobModel]] = relationship(
+        back_populates="vault", cascade="all, delete-orphan"
+    )
+
+
+class DocumentModel(Base):
+    __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint(
+            "vault_id", "file_path", "chunk_index", name="uq_vault_file_chunk"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    vault_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vaults.id"), nullable=False, index=True
+    )
+    source_repo: Mapped[str] = mapped_column(Text, default="")
+    file_path: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, default="")
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, default=0)
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default={})
+
+    product: Mapped[str] = mapped_column(String(255), default="", index=True)
+    version: Mapped[str] = mapped_column(String(50), default="")
+    capability: Mapped[str] = mapped_column(
+        String(255), default="", index=True
+    )
+    platform: Mapped[str] = mapped_column(String(100), default="", index=True)
+    content_type: Mapped[str] = mapped_column(
+        String(100), default="", index=True
+    )
+
+    embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(settings.EMBEDDING_DIM), nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    vault: Mapped[VaultModel] = relationship(back_populates="documents")
+
+
+class IndexingJobModel(Base):
+    __tablename__ = "indexing_jobs"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    vault_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vaults.id"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    commit_sha: Mapped[str] = mapped_column(String(40), default="")
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
+    documents_processed: Mapped[int] = mapped_column(Integer, default=0)
+    files_total: Mapped[int] = mapped_column(Integer, default=0)
+    error_message: Mapped[str] = mapped_column(Text, default="")
+
+    vault: Mapped[VaultModel] = relationship(back_populates="indexing_jobs")

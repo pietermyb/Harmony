@@ -12,6 +12,7 @@ documentation/
 # Python
 # =========================
 __pycache__/
+.mypy_cache/
 *.py[cod]
 *.so
 *.egg-info/

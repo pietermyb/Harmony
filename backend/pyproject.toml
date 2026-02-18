@@ -1,0 +1,9 @@
+[project]
+name = "knowledge-vault-backend"
+version = "0.1.0"
+description = "RnD Knowledge Vault — multi-vault RAG platform backend"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

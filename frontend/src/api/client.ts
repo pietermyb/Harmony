@@ -1,0 +1,80 @@
+import type {
+  CreateVaultRequest,
+  DocumentItem,
+  DocumentStats,
+  IndexingJob,
+  SearchFacets,
+  SearchResponse,
+  Vault,
+} from "./types";
+
+const BASE = "/api";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`${res.status}: ${body}`);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json();
+}
+
+export const api = {
+  // Health
+  health: () => request<{ status: string; database: string; vault_count: number }>("/health"),
+
+  // Vaults
+  listVaults: (enabledOnly = false) =>
+    request<Vault[]>(`/vaults?enabled_only=${enabledOnly}`),
+  createVault: (data: CreateVaultRequest) =>
+    request<Vault>("/vaults", { method: "POST", body: JSON.stringify(data) }),
+  getVault: (id: string) => request<Vault>(`/vaults/${id}`),
+  updateVault: (id: string, data: Partial<Vault>) =>
+    request<Vault>(`/vaults/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteVault: (id: string) =>
+    request<void>(`/vaults/${id}`, { method: "DELETE" }),
+  triggerIndex: (vaultId: string) =>
+    request<{ message: string }>(`/vaults/${vaultId}/index`, { method: "POST" }),
+
+  // Search
+  search: (query: string, topK = 10, vaultIds?: string[], filters?: Record<string, string[]>) =>
+    request<SearchResponse>("/search", {
+      method: "POST",
+      body: JSON.stringify({ query, top_k: topK, vault_ids: vaultIds, filters }),
+    }),
+  getFacets: () => request<SearchFacets>("/search/facets"),
+
+  // Documents
+  listDocuments: (offset = 0, limit = 50, vaultId?: string) => {
+    const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (vaultId) params.set("vault_id", vaultId);
+    return request<DocumentItem[]>(`/documents?${params}`);
+  },
+  getDocument: (id: string) => request<DocumentItem>(`/documents/${id}`),
+  deleteDocument: (id: string) =>
+    request<void>(`/documents/${id}`, { method: "DELETE" }),
+  getDocumentStats: (vaultId?: string) => {
+    const params = vaultId ? `?vault_id=${vaultId}` : "";
+    return request<DocumentStats>(`/documents/stats${params}`);
+  },
+
+  // Knowledge
+  addKnowledge: (data: { vault_id: string; title: string; content: string; metadata?: Record<string, unknown> }) =>
+    request<{ id: string; title: string }>("/knowledge", { method: "POST", body: JSON.stringify(data) }),
+  updateKnowledge: (id: string, data: { title?: string; content?: string; metadata?: Record<string, unknown> }) =>
+    request<{ id: string; title: string }>(`/knowledge/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteKnowledge: (id: string) =>
+    request<void>(`/knowledge/${id}`, { method: "DELETE" }),
+
+  // Indexing
+  getIndexingStatus: () => request<IndexingJob[]>("/indexing/status"),
+  listIndexingJobs: (vaultId?: string, offset = 0, limit = 20) => {
+    const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (vaultId) params.set("vault_id", vaultId);
+    return request<IndexingJob[]>(`/indexing/jobs?${params}`);
+  },
+};

@@ -90,7 +90,7 @@ Vaults (registered at runtime):
 
 ### Story 1.1: Repository & Project Structure
 
-- [ ] **1.1.1** Create top-level directory structure:
+- [x] **1.1.1** Create top-level directory structure:
   ```
   ├── backend/          # FastAPI app
   ├── frontend/         # React app
@@ -101,7 +101,7 @@ Vaults (registered at runtime):
   ├── docker-compose.yml
   └── README.md
   ```
-- [ ] **1.1.2** Create `backend/` Python package structure (clean / onion architecture):
+- [x] **1.1.2** Create `backend/` Python package structure (clean / onion architecture):
   ```
   backend/
   ├── app/
@@ -123,7 +123,8 @@ Vaults (registered at runtime):
   │   │   ├── indexing_service.py     # FullIndex, IncrementalIndex use cases (per vault)
   │   │   ├── file_discovery.py       # Version-aware file filtering & metadata extraction
   │   │   ├── knowledge_service.py    # ManualKnowledge CRUD use case
-  │   │   └── document_service.py     # Document query use case
+  │   │   ├── document_service.py     # Document query use case
+  │   │   └── memory_service.py       # Memory CRUD & context retrieval (Phase 7, mem0)
   │   │
   │   ├── adapters/                   # ── ADAPTERS RING (framework bindings) ──
   │   │   ├── __init__.py
@@ -142,9 +143,14 @@ Vaults (registered at runtime):
   │   │   ├── git/
   │   │   │   ├── __init__.py
   │   │   │   └── client.py           # GitClient implements GitPort
-  │   │   └── mcp/
-  │   │       ├── __init__.py
-  │   │       └── server.py           # FastApiMCP mount + tool registrations
+  │   │   ├── mcp/
+  │   │   │   ├── __init__.py
+  │   │   │   └── server.py           # FastApiMCP mount + tool registrations
+  │   │   └── memory/                 # ── mem0 memory layer (Phase 7) ──
+  │   │       ├── __init__.py         # create_mem0_client() factory
+  │   │       ├── config.py           # Build mem0 config from Settings
+  │   │       ├── mem0_adapter.py     # Mem0MemoryAdapter implements MemoryPort
+  │   │       └── noop_adapter.py     # NoOpMemoryAdapter (when MEM0_ENABLED=false)
   │   │
   │   ├── api/                        # ── HTTP Adapter (thin transport layer) ──
   │   │   ├── __init__.py             # router aggregator
@@ -154,6 +160,7 @@ Vaults (registered at runtime):
   │   │   ├── search.py               # POST /api/search (cross-vault), GET /api/search/suggest
   │   │   ├── documents.py            # CRUD /api/documents (vault-filterable)
   │   │   ├── knowledge.py            # CRUD /api/knowledge (vault-assigned)
+  │   │   ├── memory.py               # /api/memory — memory CRUD (Phase 7)
   │   │   └── indexing.py             # POST /api/vaults/{id}/index, GET status
   │   │
   │   └── workers/                    # ── Background task runners ──
@@ -174,7 +181,7 @@ Vaults (registered at runtime):
   ├── pyproject.toml
   └── Dockerfile
   ```
-- [ ] **1.1.3** Create `frontend/` React scaffold (Vite + TypeScript + TailwindCSS):
+- [x] **1.1.3** Create `frontend/` React scaffold (Vite + TypeScript + TailwindCSS):
   ```
   frontend/
   ├── src/
@@ -189,23 +196,23 @@ Vaults (registered at runtime):
   ├── tailwind.config.js
   └── Dockerfile
   ```
-- [ ] **1.1.4** Create `.env.example` with all configuration variables (DB connection, embedding model, repo URL, etc.)
+- [x] **1.1.4** Create `.env.example` with all configuration variables (DB connection, embedding model, repo URL, etc.)
 
 ### Story 1.2: Docker Compose & Database Setup
 
-- [ ] **1.2.1** Create `docker/Dockerfile.backend` — Python 3.12-slim, install system deps (git, libpq), pip install requirements
-- [ ] **1.2.2** Create `docker/Dockerfile.frontend` — Node 20-alpine, build React app, serve with nginx
-- [ ] **1.2.3** Create `docker-compose.yml` with three services:
+- [x] **1.2.1** Create `docker/Dockerfile.backend` — Python 3.12-slim, install system deps (git, libpq), pip install requirements
+- [x] **1.2.2** Create `docker/Dockerfile.frontend` — Node 20-alpine, build React app, serve with nginx
+- [x] **1.2.3** Create `docker-compose.yml` with three services:
   - `db` — PostgreSQL 16 with pgVector extension (`pgvector/pgvector:pg16`)
   - `backend` — FastAPI app, depends on `db`
   - `frontend` — React app, depends on `backend`
-- [ ] **1.2.4** Add volume mounts: `pgdata` for persistence, `repo-cache` for cloned docs
-- [ ] **1.2.5** Add health checks for each service in compose file
-- [ ] **1.2.6** Verify `docker compose up --build` (or `podman-compose up --build`) starts all three services cleanly
+- [x] **1.2.4** Add volume mounts: `pgdata` for persistence, `repo-cache` for cloned docs
+- [x] **1.2.5** Add health checks for each service in compose file
+- [x] **1.2.6** Verify `docker compose up --build` (or `podman-compose up --build`) starts all three services cleanly
 
 ### Story 1.3: Domain Entities & Database Schema
 
-- [ ] **1.3.1** Create `backend/app/domain/entities.py` — pure Python dataclasses (no ORM imports):
+- [x] **1.3.1** Create `backend/app/domain/entities.py` — pure Python dataclasses (no ORM imports):
   - `Vault`: id (UUID), name (str, unique), description, source_type (enum: GIT, LOCAL, MANUAL), repo_url, branch, file_extensions (list[str]), exclude_patterns (list[str]), version_aware (bool), metadata_extraction (str: "path_based" | "frontmatter" | "none"), enabled (bool), created_at, updated_at
   - `Document`: id (UUID), **vault_id (UUID)**, source_repo, file_path, title, content, chunk_index, metadata (dict), embedding (list[float]), created_at, updated_at
     - **Structured metadata fields** (extracted per vault's metadata strategy, stored in `metadata` JSONB):
@@ -215,12 +222,12 @@ Vaults (registered at runtime):
       - `platform` — platform subdir (e.g., `web`, `mobile`, `services`)
       - `content_type` — file name suffix (e.g., `understand`, `reference`, `configure`, `manage`)
   - `IndexingJob`: id (UUID), **vault_id (UUID)**, status (IndexingStatus enum), commit_sha, started_at, completed_at, documents_processed, files_total, error_message
-- [ ] **1.3.2** Create `backend/app/domain/value_objects.py` — `Chunk`, `EmbeddingVector`, `SearchScore`
-- [ ] **1.3.3** Create `backend/app/domain/protocols.py` — Protocol interfaces: **`VaultRepository`**, `DocumentRepository` (vault-scoped queries), `EmbeddingPort`, `DocProcessorPort`, `GitPort`
-- [ ] **1.3.4** Create `backend/app/domain/exceptions.py` — `DomainError`, `DocumentNotFound`, `IndexingAlreadyRunning`, **`VaultNotFound`**, **`VaultAlreadyExists`**
-- [ ] **1.3.5** Create `backend/app/adapters/persistence/database.py` — async SQLAlchemy engine + session factory using `asyncpg`
-- [ ] **1.3.6** Create SQL migration / init script to enable `vector` extension: `CREATE EXTENSION IF NOT EXISTS vector;`
-- [ ] **1.3.7** Create `backend/app/adapters/persistence/models.py` — SQLAlchemy ORM models mapping to DB tables:
+- [x] **1.3.2** Create `backend/app/domain/value_objects.py` — `Chunk`, `EmbeddingVector`, `SearchScore`
+- [x] **1.3.3** Create `backend/app/domain/protocols.py` — Protocol interfaces: **`VaultRepository`**, `DocumentRepository` (vault-scoped queries), `EmbeddingPort`, `DocProcessorPort`, `GitPort`
+- [x] **1.3.4** Create `backend/app/domain/exceptions.py` — `DomainError`, `DocumentNotFound`, `IndexingAlreadyRunning`, **`VaultNotFound`**, **`VaultAlreadyExists`**
+- [x] **1.3.5** Create `backend/app/adapters/persistence/database.py` — async SQLAlchemy engine + session factory using `asyncpg`
+- [x] **1.3.6** Create SQL migration / init script to enable `vector` extension: `CREATE EXTENSION IF NOT EXISTS vector;`
+- [x] **1.3.7** Create `backend/app/adapters/persistence/models.py` — SQLAlchemy ORM models mapping to DB tables:
   - **`VaultModel` → `vaults` table:**
     - `id` (UUID, PK), `name` (text, UNIQUE), `description` (text), `source_type` (text)
     - `repo_url` (text, nullable), `branch` (text, default "main")
@@ -237,9 +244,9 @@ Vaults (registered at runtime):
   - `IndexingJobModel` → `indexing_jobs` table:
     - `id` (UUID, PK), **`vault_id` (UUID, FK → vaults)**, `status` (text), `commit_sha` (text)
     - `started_at`, `completed_at`, `documents_processed` (int), `files_total` (int), `error_message` (text)
-- [ ] **1.3.8** Create `backend/app/adapters/persistence/vault_repo.py` — `VaultRepositoryPG` implementing `VaultRepository` protocol
-- [ ] **1.3.9** Create `backend/app/adapters/persistence/document_repo.py` — `DocumentRepositoryPG` implementing `DocumentRepository` protocol (with vault-scoped queries)
-- [ ] **1.3.10** Verify DB initialisation on `docker compose up`: extension enabled, tables created, default vault seeded
+- [x] **1.3.8** Create `backend/app/adapters/persistence/vault_repo.py` — `VaultRepositoryPG` implementing `VaultRepository` protocol
+- [x] **1.3.9** Create `backend/app/adapters/persistence/document_repo.py` — `DocumentRepositoryPG` implementing `DocumentRepository` protocol (with vault-scoped queries)
+- [x] **1.3.10** Verify DB initialisation on `docker compose up`: extension enabled, tables created, default vault seeded
 
 ---
 
@@ -475,7 +482,7 @@ Vaults (registered at runtime):
 - [ ] **5.1.2** Install and configure TailwindCSS v4
 - [ ] **5.1.3** Create `frontend/src/api/client.ts` — Axios/fetch wrapper for backend API
 - [ ] **5.1.4** Create `frontend/src/api/types.ts` — TypeScript interfaces matching backend Pydantic models (**including `Vault` type**)
-- [ ] **5.1.5** Set up React Router with routes: `/` (search), **`/vaults`** (vault management), `/documents`, `/knowledge`, `/indexing`
+- [ ] **5.1.5** Set up React Router with routes: `/` (search), **`/vaults`** (vault management), `/documents`, `/knowledge`, `/indexing`, **`/memory`** (Phase 7)
 - [ ] **5.1.6** Create `frontend/src/components/Layout.tsx` — shared layout with sidebar navigation (includes vault context)
 
 ### Story 5.2: Search Page
@@ -588,6 +595,201 @@ Vaults (registered at runtime):
 
 ---
 
+## Phase 7 — mem0 Memory Layer: Core Integration
+
+> **Goal**: Give AI agents that connect via MCP a persistent memory layer so they retain context across sessions — what the user searched for, which vaults are relevant, what terminology matters, and what decisions were made. Powered by [mem0](https://github.com/mem0ai/mem0) (open-source), reusing the existing PostgreSQL + pgVector database and Azure OpenAI (BackbaseGPT Model Proxy) for embeddings.
+>
+> **Reference**: [mem0 docs](https://docs.mem0.ai) · [pgVector config](https://docs.mem0.ai/components/vectordbs/dbs/pgvector) · [Azure OpenAI embedder](https://docs.mem0.ai/components/embedders/models/azure_openai) · [Azure OpenAI LLM](https://docs.mem0.ai/components/llms/models/azure_openai)
+
+### Story 7.1: mem0 Dependencies & Configuration
+
+- [ ] **7.1.1** Add `mem0ai` to `requirements.txt`
+- [ ] **7.1.2** Add mem0-specific environment variables to `.env` and `.env.example`:
+  ```
+  # --- mem0 Memory Layer ---
+  MEM0_ENABLED=true
+  # LLM for fact extraction (needs a chat completion deployment on BackbaseGPT)
+  MEM0_LLM_PROVIDER=azure_openai
+  MEM0_LLM_DEPLOYMENT=<chat-model-deployment>
+  MEM0_LLM_TEMPERATURE=0.1
+  MEM0_LLM_MAX_TOKENS=2000
+  ```
+- [ ] **7.1.3** Create `backend/app/adapters/memory/config.py` — build mem0 configuration dict:
+  - **Vector store**: `pgvector` — reuse the existing PostgreSQL instance (same `db` container, separate `mem0` collection/table to isolate from vault documents)
+  - **Embedder**: `azure_openai` — reuse BackbaseGPT Model Proxy (`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `EMBEDDING_DEPLOYMENT`)
+  - **LLM**: `azure_openai` — BackbaseGPT Model Proxy (requires a chat completion deployment; falls back to disabled if unavailable)
+  ```python
+  config = {
+      "vector_store": {
+          "provider": "pgvector",
+          "config": {
+              "host": "db",
+              "port": 5432,
+              "user": settings.POSTGRES_USER,
+              "password": settings.POSTGRES_PASSWORD,
+              "dbname": settings.POSTGRES_DB,
+              "collection_name": "mem0_memories",
+              "embedding_model_dims": settings.EMBEDDING_DIM,
+          },
+      },
+      "embedder": {
+          "provider": "azure_openai",
+          "config": {
+              "model": settings.EMBEDDING_DEPLOYMENT,
+              "azure_kwargs": {
+                  "azure_deployment": settings.EMBEDDING_DEPLOYMENT,
+                  "azure_endpoint": settings.AZURE_OPENAI_ENDPOINT,
+                  "api_key": settings.AZURE_OPENAI_API_KEY,
+                  "api_version": settings.AZURE_OPENAI_API_VERSION,
+              },
+          },
+      },
+      "llm": {
+          "provider": "azure_openai",
+          "config": {
+              "model": settings.MEM0_LLM_DEPLOYMENT,
+              "temperature": 0.1,
+              "max_tokens": 2000,
+              "azure_kwargs": {
+                  "azure_deployment": settings.MEM0_LLM_DEPLOYMENT,
+                  "azure_endpoint": settings.AZURE_OPENAI_ENDPOINT,
+                  "api_key": settings.AZURE_OPENAI_API_KEY,
+                  "api_version": settings.AZURE_OPENAI_API_VERSION,
+              },
+          },
+      },
+  }
+  ```
+- [ ] **7.1.4** Create `backend/app/adapters/memory/__init__.py` — factory function `create_mem0_client()` that returns a configured `Memory.from_config(config)` instance, or `None` when `MEM0_ENABLED=false`
+- [ ] **7.1.5** Initialise mem0 client in FastAPI lifespan handler (alongside DB init); make it available via dependency injection
+- [ ] **7.1.6** Verify mem0 creates its tables in PostgreSQL on startup (`mem0_memories` collection in pgVector)
+
+### Story 7.2: Memory Service (Application Layer)
+
+- [ ] **7.2.1** Create `backend/app/domain/protocols.py` — add `MemoryPort` protocol:
+  ```python
+  class MemoryPort(Protocol):
+      async def add_memory(self, messages: list[dict], user_id: str, session_id: str | None = None, metadata: dict | None = None) -> dict: ...
+      async def search_memory(self, query: str, user_id: str, session_id: str | None = None, limit: int = 5) -> list[dict]: ...
+      async def get_memories(self, user_id: str, session_id: str | None = None) -> list[dict]: ...
+      async def delete_memory(self, memory_id: str) -> None: ...
+      async def delete_user_memories(self, user_id: str) -> None: ...
+  ```
+- [ ] **7.2.2** Create `backend/app/adapters/memory/mem0_adapter.py` — `Mem0MemoryAdapter` implementing `MemoryPort`:
+  - Wraps `mem0.Memory` instance
+  - Maps domain calls to mem0 API (`m.add()`, `m.search()`, `m.get_all()`, `m.delete()`)
+  - Handles mem0 errors gracefully (memory layer failure must never break search/MCP)
+- [ ] **7.2.3** Create `backend/app/adapters/memory/noop_adapter.py` — `NoOpMemoryAdapter` implementing `MemoryPort`:
+  - Returns empty results for all operations
+  - Used when `MEM0_ENABLED=false` — system works identically, just without memory persistence
+- [ ] **7.2.4** Create `backend/app/application/memory_service.py` — `MemoryService` use case:
+  - Constructor receives `MemoryPort`
+  - `record_interaction(user_id, session_id, messages)` — store conversation turn as memory
+  - `get_context(user_id, query, session_id?)` — retrieve relevant memories for a query
+  - `list_memories(user_id, session_id?)` — list all stored memories for a user
+  - `forget(user_id, memory_id?)` — delete specific memory or all user memories
+- [ ] **7.2.5** Wire `MemoryService` into `api/dependencies.py`:
+  ```python
+  def get_memory_service(settings: Settings = Depends(get_settings)) -> MemoryService:
+      if settings.MEM0_ENABLED:
+          adapter = Mem0MemoryAdapter(mem0_client)
+      else:
+          adapter = NoOpMemoryAdapter()
+      return MemoryService(adapter)
+  ```
+- [ ] **7.2.6** Add unit tests in `backend/tests/unit/application/test_memory_service.py` (mock MemoryPort)
+
+### Story 7.3: MCP Tools — Memory-Augmented Search
+
+- [ ] **7.3.1** Enhance the existing `search_knowledge` MCP tool to be memory-aware:
+  - Accept optional `user_id` parameter (identifies the calling agent/user)
+  - Before searching vaults, call `memory_service.get_context(user_id, query)` to retrieve relevant memories
+  - Append memory context to the search response as a `memory_context` field
+  - After returning results, call `memory_service.record_interaction(user_id, session_id, messages)` to store the query and top results as a conversation memory
+- [ ] **7.3.2** Add new MCP tools for explicit memory operations:
+  - `remember(user_id, content, metadata?)` — manually store a memory (e.g., "I'm working on the payments integration")
+  - `recall(user_id, query, limit?)` — search memories without searching vaults
+  - `forget(user_id, memory_id?)` — delete a specific memory or all memories
+  - `list_memories(user_id, limit?)` — list stored memories for the user
+- [ ] **7.3.3** Ensure all memory operations are scoped by `user_id` — different MCP clients / developers get isolated memories
+- [ ] **7.3.4** Memory layer failures are logged but never propagate as errors to MCP clients — search always works, memory is best-effort
+- [ ] **7.3.5** Add MCP tool for preserving session context across AI agent handoffs:
+  - `preserve_context(user_id, session_id, context)` — allows an AI LLM to save its current session context (conversation summary, active task state, key decisions, relevant vault/document references, unresolved questions) so that the **next AI agent** picking up the same task can restore full situational awareness
+  - `context` payload structure:
+    ```json
+    {
+      "summary": "Brief description of what this session accomplished",
+      "active_task": "What the user is currently working on",
+      "decisions": ["Key decisions made during this session"],
+      "relevant_sources": ["vault:backbase-io/doc-id-1", "vault:internal-wiki/doc-id-2"],
+      "open_questions": ["Unresolved items the next agent should address"],
+      "custom_notes": "Any additional context the agent wants to preserve"
+    }
+    ```
+  - Stored as a structured memory entry with `type=session_context` metadata, scoped by `user_id` and `session_id`
+- [ ] **7.3.6** Add MCP tool for restoring preserved context:
+  - `restore_context(user_id, session_id?)` — retrieves the most recent preserved session context for the user (or a specific session), allowing the next AI agent to bootstrap its understanding before starting work
+  - If no `session_id` is provided, returns the latest preserved context for the `user_id`
+  - Returns the full context payload plus metadata (timestamp, originating agent/session)
+- [ ] **7.3.7** Context preservation is best-effort and optional — agents that don't call `preserve_context` still benefit from the implicit memory captured by `search_knowledge` (Story 7.3.1)
+- [ ] **7.3.8** Add integration tests for memory-augmented MCP tools (including context preservation and restoration)
+
+### Story 7.4: Memory Management REST API
+
+- [ ] **7.4.1** Create `backend/app/api/memory.py` — thin HTTP routes:
+  - `POST /api/memory` — store a memory: `{ user_id, messages, session_id?, metadata? }`
+  - `GET /api/memory/{user_id}` — list all memories for a user (optional `session_id` filter)
+  - `GET /api/memory/{user_id}/search` — search memories: `{ query, limit? }`
+  - `DELETE /api/memory/{user_id}` — delete all memories for a user
+  - `DELETE /api/memory/{user_id}/{memory_id}` — delete a specific memory
+- [ ] **7.4.2** Add Pydantic request/response models: `AddMemoryRequest`, `MemorySearchRequest`, `MemoryResponse`, `MemoryListResponse`
+- [ ] **7.4.3** Add `GET /api/memory/stats` — return total memories, active users, memory table size
+- [ ] **7.4.4** Add integration tests for memory REST endpoints
+
+---
+
+## Phase 8 — mem0 Memory Layer: Frontend & Polish
+
+### Story 8.1: Memory-Aware Search Experience
+
+- [ ] **8.1.1** Update `frontend/src/pages/SearchPage.tsx`:
+  - Add optional "User ID" input (pre-filled from local storage or browser fingerprint) to enable memory features
+  - When `user_id` is provided, show a "Memory Context" section above search results displaying relevant memories that influenced the search
+  - Badge on results indicating "informed by memory" when memory context was used
+- [ ] **8.1.2** Update `frontend/src/hooks/useSearch.ts`:
+  - Pass `user_id` to `POST /api/search` when memory is enabled
+  - Handle `memory_context` field in search response
+- [ ] **8.1.3** Add user preference toggle: "Enable memory" in the layout header — stored in `localStorage`
+
+### Story 8.2: Memory Management Page
+
+- [ ] **8.2.1** Create `frontend/src/pages/MemoryPage.tsx` — route: `/memory`:
+  - User ID selector / input
+  - List of stored memories for the selected user with timestamps and metadata
+  - Search box to semantically search through memories
+  - Delete individual memories (with confirmation)
+  - "Clear all memories" button with confirmation dialog
+- [ ] **8.2.2** Create `frontend/src/components/MemoryCard.tsx` — individual memory display:
+  - Memory text
+  - Timestamp, session ID, metadata tags
+  - Delete button
+- [ ] **8.2.3** Add memory stats to the health/stats dashboard (total memories, active users)
+- [ ] **8.2.4** Add route to sidebar navigation
+
+### Story 8.3: Testing & Observability
+
+- [ ] **8.3.1** Add structured logging for all memory operations (add, search, delete) with user_id and timing
+- [ ] **8.3.2** Add `GET /api/health` enhancement — include mem0 status (enabled/disabled, memory count, last activity)
+- [ ] **8.3.3** Add E2E test scenario:
+  - MCP client searches for "payments configuration"
+  - Memory is stored for the interaction
+  - MCP client searches again — verify memory context is returned
+  - Delete memory — verify it's gone
+- [ ] **8.3.4** Add memory metrics to indexing dashboard: memory table row count, storage size estimate
+- [ ] **8.3.5** Document mem0 configuration in README (how to enable, configure LLM provider, memory retention)
+
+---
+
 ## Implementation Order & Dependencies
 
 ```
@@ -598,8 +800,16 @@ Phase 1 (Scaffold + Vault Entity) ──▶ Phase 2 (Pipeline, per-vault) ──
                                                                                 │
                                                                                 ▼
                                                                          Phase 6 (Polish + Multi-Vault E2E)
+                                                                                │
+                                                                                ▼
+                                                                         Phase 7 (mem0 Core Integration)
+                                                                                │
+                                                                                ▼
+                                                                         Phase 8 (mem0 Frontend & Polish)
 ```
 
 **Key multi-vault dependency**: The `Vault` entity and `vaults` table (Phase 1, Story 1.3) must be in place before any other phase, since `documents` and `indexing_jobs` both carry a `vault_id` foreign key.
+
+**Key mem0 dependency**: Phase 7 requires Phase 4 (MCP) and Phase 3 (API + database) to be complete. mem0 reuses the existing PostgreSQL instance and Azure OpenAI config — no new infrastructure containers. The `MEM0_ENABLED` feature flag ensures the system works with or without the memory layer.
 
 **Estimated effort per story**: Each story (1.1, 1.2, 2.1, etc.) is scoped to fit within a single AI LLM context window (~8K–16K tokens of generated code). Sub-steps within a story can be implemented sequentially in one session.

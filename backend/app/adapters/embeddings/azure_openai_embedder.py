@@ -1,0 +1,57 @@
+"""Azure OpenAI embeddings via BackbaseGPT Model Proxy."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import openai
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
+
+logger = logging.getLogger(__name__)
+
+BATCH_CHUNK_SIZE = 2048
+
+
+class AzureOpenAIEmbedder:
+    def __init__(
+        self,
+        endpoint: str,
+        api_key: str,
+        api_version: str,
+        deployment: str,
+    ) -> None:
+        self._client = openai.AsyncAzureOpenAI(
+            azure_endpoint=endpoint,
+            api_key=api_key,
+            api_version=api_version,
+        )
+        self._deployment = deployment
+
+    @retry(
+        retry=retry_if_exception_type(
+            (openai.RateLimitError, openai.APIConnectionError)
+        ),
+        wait=wait_exponential(multiplier=1, min=1, max=60),
+        stop=stop_after_attempt(5),
+    )
+    async def embed_text(self, text: str) -> list[float]:
+        response = await self._client.embeddings.create(
+            input=[text], model=self._deployment
+        )
+        return response.data[0].embedding
+
+    async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        all_embeddings: list[list[float]] = []
+        for i in range(0, len(texts), BATCH_CHUNK_SIZE):
+            chunk = texts[i : i + BATCH_CHUNK_SIZE]
+            response = await self._client.embeddings.create(
+                input=chunk, model=self._deployment
+            )
+            all_embeddings.extend([d.embedding for d in response.data])
+        return all_embeddings
