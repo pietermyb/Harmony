@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.persistence.database import get_session
 from app.adapters.persistence.models import IndexingJobModel, VaultModel
+from app.config import settings
 
 router = APIRouter()
 
@@ -56,4 +57,5 @@ async def health(session: AsyncSession = Depends(get_session)):
         "database": "connected" if db_ok else "disconnected",
         "vault_count": vault_count,
         "last_index": index_status,
+        "backend_port": settings.BACKEND_HOST_PORT,
     }

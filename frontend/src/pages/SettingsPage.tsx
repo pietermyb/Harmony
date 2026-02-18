@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "../api/client";
 
-const DEFAULT_MCP_URL = "http://localhost:8000/mcp";
 const MCP_SERVER_NAME = "knowledge-vault";
 
 function CursorIcon() {
@@ -21,8 +21,17 @@ function VSCodeIcon() {
 }
 
 export default function SettingsPage() {
-  const [mcpUrl, setMcpUrl] = useState(DEFAULT_MCP_URL);
+  const [mcpUrl, setMcpUrl] = useState("");
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    api.health().then((h) => {
+      const host = window.location.hostname || "localhost";
+      setMcpUrl(`http://${host}:${h.backend_port}/mcp`);
+    }).catch(() => {
+      setMcpUrl(`http://${window.location.hostname || "localhost"}:8001/mcp`);
+    });
+  }, []);
 
   const cursorLink = useMemo(() => {
     const config = JSON.stringify({ url: mcpUrl });

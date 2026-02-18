@@ -8,6 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.docling.processor import DoclingProcessor
 from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder
 from app.adapters.git.client import GitClient
+from app.adapters.memory import get_mem0_client
+from app.adapters.memory.mem0_adapter import Mem0MemoryAdapter
+from app.adapters.memory.noop_adapter import NoOpMemoryAdapter
 from app.adapters.persistence.database import get_session
 from app.adapters.persistence.document_repo import DocumentRepositoryPG
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
@@ -16,6 +19,7 @@ from app.application.document_service import DocumentService
 from app.application.file_discovery import FileDiscovery
 from app.application.indexing_service import IndexingService
 from app.application.knowledge_service import KnowledgeService
+from app.application.memory_service import MemoryService
 from app.application.search_service import SearchService
 from app.application.vault_service import VaultService
 from app.config import settings
@@ -91,6 +95,15 @@ def get_knowledge_service(
     return KnowledgeService(
         document_repo=document_repo, embedder=embedder, vault_repo=vault_repo
     )
+
+
+def get_memory_service() -> MemoryService:
+    client = get_mem0_client()
+    if client is not None:
+        adapter = Mem0MemoryAdapter(client)
+    else:
+        adapter = NoOpMemoryAdapter()
+    return MemoryService(adapter)
 
 
 def get_indexing_service(

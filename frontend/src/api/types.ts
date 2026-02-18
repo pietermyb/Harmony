@@ -124,4 +124,5 @@ export interface HealthResponse {
     completed_at: string | null;
     documents_processed: number;
   } | null;
+  backend_port: number;
 }

@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     )
 
     DATABASE_URL: str = "postgresql+asyncpg://vault:vault@db:5432/knowledgevault"
+    POSTGRES_USER: str = "vault"
+    POSTGRES_PASSWORD: str = "vault"
+    POSTGRES_DB: str = "knowledgevault"
     AZURE_OPENAI_ENDPOINT: str = ""
     AZURE_OPENAI_API_KEY: str = ""
     AZURE_OPENAI_API_VERSION: str = "2023-05-15"
@@ -26,6 +29,8 @@ class Settings(BaseSettings):
     CHUNK_MAX_TOKENS: int = 512
 
     AUTO_SEED_VAULTS: bool = True
+
+    BACKEND_HOST_PORT: int = 8001
 
     CORS_ORIGINS: str = "http://localhost:3000"
     LOG_LEVEL: str = "INFO"

@@ -81,6 +81,34 @@ class GitPort(Protocol):
     ) -> list[str]: ...
 
 
+class MemoryPort(Protocol):
+    async def add_memory(
+        self,
+        messages: list[dict],
+        user_id: str,
+        session_id: str | None = None,
+        metadata: dict | None = None,
+    ) -> dict: ...
+
+    async def search_memory(
+        self,
+        query: str,
+        user_id: str,
+        session_id: str | None = None,
+        limit: int = 5,
+    ) -> list[dict]: ...
+
+    async def get_memories(
+        self,
+        user_id: str,
+        session_id: str | None = None,
+    ) -> list[dict]: ...
+
+    async def delete_memory(self, memory_id: str) -> None: ...
+
+    async def delete_user_memories(self, user_id: str) -> None: ...
+
+
 class IndexingJobRepository(Protocol):
     async def create(self, job: IndexingJob) -> IndexingJob: ...
     async def get_by_id(self, job_id: UUID) -> IndexingJob | None: ...

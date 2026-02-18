@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.mcp.server import setup_mcp
+from app.adapters.memory import create_mem0_client, set_mem0_client
 from app.adapters.persistence.database import async_session_factory, init_db
 from app.adapters.persistence.vault_repo import VaultRepositoryPG
 from app.api import api_router
@@ -31,6 +32,11 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Knowledge Vault...")
     await init_db()
     logger.info("Database initialised")
+
+    mem0_client = create_mem0_client(settings)
+    set_mem0_client(mem0_client)
+    if mem0_client:
+        logger.info("mem0 memory layer initialised")
 
     seeded_vault_ids: list[UUID] = []
     if settings.AUTO_SEED_VAULTS:

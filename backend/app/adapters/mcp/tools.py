@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+import structlog
 from fastapi import APIRouter, Depends, Query
 
 from app.adapters.persistence.document_repo import DocumentRepositoryPG
@@ -18,14 +19,18 @@ from app.api.dependencies import (
     get_document_repo,
     get_document_service,
     get_job_repo,
+    get_memory_service,
     get_search_service,
     get_vault_service,
 )
 from app.application.document_service import DocumentService
+from app.application.memory_service import MemoryService
 from app.application.search_service import SearchService
 from app.application.vault_service import VaultService
 from app.domain.exceptions import DocumentNotFound, VaultNotFound
 from app.workers.indexing_worker import is_vault_indexing
+
+logger = structlog.stdlib.get_logger(__name__)
 
 router = APIRouter(prefix="/api/mcp", tags=["mcp"])
 
@@ -50,7 +55,9 @@ async def _resolve_vault_ids(
     description=(
         "Semantic search across all indexed documentation vaults. "
         "Returns the most relevant documentation chunks ranked by similarity score. "
-        "Optionally scope to specific vaults by name, or filter by product/capability."
+        "Optionally scope to specific vaults by name, or filter by product/capability. "
+        "When user_id is provided, relevant memories are returned as additional context "
+        "and the interaction is recorded for future recall."
     ),
 )
 async def search_knowledge(
@@ -61,8 +68,12 @@ async def search_knowledge(
     ),
     product: str | None = Query(None, description="Filter by product name"),
     capability: str | None = Query(None, description="Filter by capability"),
+    user_id: str | None = Query(
+        None, description="User/agent ID for memory-augmented search"
+    ),
     search_service: SearchService = Depends(get_search_service),
     vault_service: VaultService = Depends(get_vault_service),
+    memory_service: MemoryService = Depends(get_memory_service),
 ) -> dict[str, Any]:
     vault_ids = await _resolve_vault_ids(vault_names, vault_service)
 
@@ -72,6 +83,13 @@ async def search_knowledge(
     if capability:
         filters["capability"] = [capability]
 
+    memory_context: list[dict] = []
+    if user_id:
+        try:
+            memory_context = await memory_service.get_context(user_id, query)
+        except Exception:
+            logger.warning("Memory context retrieval failed", user_id=user_id)
+
     results = await search_service.search(
         query=query,
         top_k=top_k,
@@ -79,7 +97,21 @@ async def search_knowledge(
         filters=filters or None,
     )
 
-    return {
+    if user_id and results:
+        try:
+            top_titles = [r["title"] for r in results[:3]]
+            messages = [
+                {"role": "user", "content": query},
+                {
+                    "role": "assistant",
+                    "content": f"Found {len(results)} results. Top: {', '.join(top_titles)}",
+                },
+            ]
+            await memory_service.record_interaction(user_id, None, messages)
+        except Exception:
+            logger.warning("Memory recording failed", user_id=user_id)
+
+    response: dict[str, Any] = {
         "query": query,
         "total": len(results),
         "results": [
@@ -98,6 +130,13 @@ async def search_knowledge(
             for r in results
         ],
     }
+    if memory_context:
+        response["memory_context"] = [
+            {"memory": m.get("memory", ""), "score": m.get("score", 0)}
+            for m in memory_context
+        ]
+
+    return response
 
 
 @router.get(
@@ -269,3 +308,170 @@ async def get_indexing_status(
             )
         result.append(info)
     return result
+
+
+# ---------------------------------------------------------------------------
+# Memory MCP tools (Story 7.3)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/remember",
+    operation_id="remember",
+    summary="Manually store a memory",
+    description=(
+        "Store a piece of information as a persistent memory for the given user. "
+        "For example: 'I'm working on the payments integration' or "
+        "'The team decided to use REST API v3'. Memories are automatically "
+        "de-duplicated and can be recalled later."
+    ),
+)
+async def remember(
+    user_id: str = Query(..., description="User or agent identifier"),
+    content: str = Query(
+        ..., description="The information to remember"
+    ),
+    memory_service: MemoryService = Depends(get_memory_service),
+) -> dict[str, Any]:
+    try:
+        result = await memory_service.remember(user_id, content)
+        return {"status": "ok", "user_id": user_id, "result": result}
+    except Exception:
+        logger.exception("remember failed", user_id=user_id)
+        return {"status": "error", "message": "Failed to store memory"}
+
+
+@router.get(
+    "/recall",
+    operation_id="recall",
+    summary="Search memories without searching vaults",
+    description=(
+        "Semantically search through stored memories for a user. "
+        "Unlike search_knowledge, this only searches the memory layer — "
+        "not the indexed documentation vaults."
+    ),
+)
+async def recall(
+    user_id: str = Query(..., description="User or agent identifier"),
+    query: str = Query(..., description="What to search for in memories"),
+    limit: int = Query(5, ge=1, le=50, description="Maximum memories to return"),
+    memory_service: MemoryService = Depends(get_memory_service),
+) -> dict[str, Any]:
+    try:
+        memories = await memory_service.get_context(user_id, query, limit=limit)
+        return {"user_id": user_id, "query": query, "total": len(memories), "memories": memories}
+    except Exception:
+        logger.exception("recall failed", user_id=user_id)
+        return {"user_id": user_id, "query": query, "total": 0, "memories": []}
+
+
+@router.get(
+    "/forget",
+    operation_id="forget",
+    summary="Delete a specific memory or all memories for a user",
+    description=(
+        "Remove memories. If memory_id is provided, deletes that specific memory. "
+        "If only user_id is given, deletes ALL memories for that user."
+    ),
+)
+async def forget(
+    user_id: str = Query(..., description="User or agent identifier"),
+    memory_id: str | None = Query(
+        None, description="Specific memory ID to delete (omit to delete all)"
+    ),
+    memory_service: MemoryService = Depends(get_memory_service),
+) -> dict[str, Any]:
+    try:
+        await memory_service.forget(user_id, memory_id=memory_id)
+        scope = f"memory {memory_id}" if memory_id else "all memories"
+        return {"status": "ok", "user_id": user_id, "deleted": scope}
+    except Exception:
+        logger.exception("forget failed", user_id=user_id)
+        return {"status": "error", "message": "Failed to delete memory"}
+
+
+@router.get(
+    "/list_memories",
+    operation_id="list_memories",
+    summary="List stored memories for a user",
+    description=(
+        "Returns all stored memories for the given user. "
+        "Optionally filter by session to see memories from a specific conversation."
+    ),
+)
+async def list_memories(
+    user_id: str = Query(..., description="User or agent identifier"),
+    limit: int = Query(50, ge=1, le=200, description="Maximum memories to return"),
+    memory_service: MemoryService = Depends(get_memory_service),
+) -> dict[str, Any]:
+    try:
+        memories = await memory_service.list_memories(user_id)
+        return {"user_id": user_id, "total": len(memories), "memories": memories[:limit]}
+    except Exception:
+        logger.exception("list_memories failed", user_id=user_id)
+        return {"user_id": user_id, "total": 0, "memories": []}
+
+
+@router.get(
+    "/preserve_context",
+    operation_id="preserve_context",
+    summary="Save session context for AI agent handoffs",
+    description=(
+        "Allows an AI agent to save its current session context so the next agent "
+        "picking up the same task can restore full situational awareness. "
+        "Context includes a summary, active task, decisions, relevant sources, "
+        "and open questions."
+    ),
+)
+async def preserve_context(
+    user_id: str = Query(..., description="User or agent identifier"),
+    session_id: str = Query(..., description="Current session identifier"),
+    summary: str = Query(..., description="Brief description of what this session accomplished"),
+    active_task: str = Query("", description="What the user is currently working on"),
+    decisions: str = Query("", description="Comma-separated key decisions made"),
+    relevant_sources: str = Query("", description="Comma-separated vault/doc references"),
+    open_questions: str = Query("", description="Comma-separated unresolved items"),
+    custom_notes: str = Query("", description="Any additional context to preserve"),
+    memory_service: MemoryService = Depends(get_memory_service),
+) -> dict[str, Any]:
+    context = {
+        "summary": summary,
+        "active_task": active_task,
+        "decisions": [d.strip() for d in decisions.split(",") if d.strip()] if decisions else [],
+        "relevant_sources": [s.strip() for s in relevant_sources.split(",") if s.strip()] if relevant_sources else [],
+        "open_questions": [q.strip() for q in open_questions.split(",") if q.strip()] if open_questions else [],
+        "custom_notes": custom_notes,
+    }
+    try:
+        result = await memory_service.preserve_context(user_id, session_id, context)
+        return {"status": "ok", "user_id": user_id, "session_id": session_id, "result": result}
+    except Exception:
+        logger.exception("preserve_context failed", user_id=user_id)
+        return {"status": "error", "message": "Failed to preserve context"}
+
+
+@router.get(
+    "/restore_context",
+    operation_id="restore_context",
+    summary="Restore preserved session context",
+    description=(
+        "Retrieves the most recent preserved session context for a user, "
+        "allowing the next AI agent to bootstrap its understanding before "
+        "starting work. If no session_id is provided, returns the latest context."
+    ),
+)
+async def restore_context(
+    user_id: str = Query(..., description="User or agent identifier"),
+    session_id: str | None = Query(
+        None, description="Specific session to restore (omit for latest)"
+    ),
+    memory_service: MemoryService = Depends(get_memory_service),
+) -> dict[str, Any]:
+    try:
+        ctx = await memory_service.restore_context(user_id, session_id=session_id)
+        if ctx:
+            return {"status": "ok", "user_id": user_id, "context": ctx}
+        return {"status": "ok", "user_id": user_id, "context": None, "message": "No preserved context found"}
+    except Exception:
+        logger.exception("restore_context failed", user_id=user_id)
+        return {"status": "error", "message": "Failed to restore context"}

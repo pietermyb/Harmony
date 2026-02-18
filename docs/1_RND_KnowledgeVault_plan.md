@@ -620,8 +620,8 @@ Vaults (registered at runtime):
 
 ### Story 7.1: mem0 Dependencies & Configuration
 
-- [ ] **7.1.1** Add `mem0ai` to `requirements.txt`
-- [ ] **7.1.2** Add mem0-specific environment variables to `.env` and `.env.example`:
+- [x] **7.1.1** Add `mem0ai` to `requirements.txt`
+- [x] **7.1.2** Add mem0-specific environment variables to `.env` and `.env.example`:
   ```
   # --- mem0 Memory Layer ---
   MEM0_ENABLED=true
@@ -633,7 +633,7 @@ Vaults (registered at runtime):
   MEM0_LLM_TEMPERATURE=0.1
   MEM0_LLM_MAX_TOKENS=2000
   ```
-- [ ] **7.1.3** Create `backend/app/adapters/memory/config.py` — build mem0 configuration dict:
+- [x] **7.1.3** Create `backend/app/adapters/memory/config.py` — build mem0 configuration dict:
   - **Vector store**: `pgvector` — reuse the existing PostgreSQL instance (same `db` container, separate `mem0` collection/table to isolate from vault documents)
   - **Embedder**: `azure_openai` — reuse `EMBEDDING_DEPLOYMENT` (e.g. `text-embedding-3-small`). This is the **same** embedding model used for vault document search — it only converts text to vectors.
   - **LLM**: `azure_openai` — **must be a chat completion model** (e.g. `gpt-5`), NOT an embedding model. The LLM performs fact extraction from conversations, deduplication of memories, and context summarisation — all reasoning tasks that require a generative model. Falls back to disabled if unavailable.
@@ -686,13 +686,13 @@ Vaults (registered at runtime):
       },
   }
   ```
-- [ ] **7.1.4** Create `backend/app/adapters/memory/__init__.py` — factory function `create_mem0_client()` that returns a configured `Memory.from_config(config)` instance, or `None` when `MEM0_ENABLED=false`
-- [ ] **7.1.5** Initialise mem0 client in FastAPI lifespan handler (alongside DB init); make it available via dependency injection
-- [ ] **7.1.6** Verify mem0 creates its tables in PostgreSQL on startup (`mem0_memories` collection in pgVector)
+- [x] **7.1.4** Create `backend/app/adapters/memory/__init__.py` — factory function `create_mem0_client()` that returns a configured `Memory.from_config(config)` instance, or `None` when `MEM0_ENABLED=false`
+- [x] **7.1.5** Initialise mem0 client in FastAPI lifespan handler (alongside DB init); make it available via dependency injection
+- [x] **7.1.6** Verify mem0 creates its tables in PostgreSQL on startup (`mem0_memories` collection in pgVector)
 
 ### Story 7.2: Memory Service (Application Layer)
 
-- [ ] **7.2.1** Create `backend/app/domain/protocols.py` — add `MemoryPort` protocol:
+- [x] **7.2.1** Create `backend/app/domain/protocols.py` — add `MemoryPort` protocol:
   ```python
   class MemoryPort(Protocol):
       async def add_memory(self, messages: list[dict], user_id: str, session_id: str | None = None, metadata: dict | None = None) -> dict: ...
@@ -701,20 +701,20 @@ Vaults (registered at runtime):
       async def delete_memory(self, memory_id: str) -> None: ...
       async def delete_user_memories(self, user_id: str) -> None: ...
   ```
-- [ ] **7.2.2** Create `backend/app/adapters/memory/mem0_adapter.py` — `Mem0MemoryAdapter` implementing `MemoryPort`:
+- [x] **7.2.2** Create `backend/app/adapters/memory/mem0_adapter.py` — `Mem0MemoryAdapter` implementing `MemoryPort`:
   - Wraps `mem0.Memory` instance
   - Maps domain calls to mem0 API (`m.add()`, `m.search()`, `m.get_all()`, `m.delete()`)
   - Handles mem0 errors gracefully (memory layer failure must never break search/MCP)
-- [ ] **7.2.3** Create `backend/app/adapters/memory/noop_adapter.py` — `NoOpMemoryAdapter` implementing `MemoryPort`:
+- [x] **7.2.3** Create `backend/app/adapters/memory/noop_adapter.py` — `NoOpMemoryAdapter` implementing `MemoryPort`:
   - Returns empty results for all operations
   - Used when `MEM0_ENABLED=false` — system works identically, just without memory persistence
-- [ ] **7.2.4** Create `backend/app/application/memory_service.py` — `MemoryService` use case:
+- [x] **7.2.4** Create `backend/app/application/memory_service.py` — `MemoryService` use case:
   - Constructor receives `MemoryPort`
   - `record_interaction(user_id, session_id, messages)` — store conversation turn as memory
   - `get_context(user_id, query, session_id?)` — retrieve relevant memories for a query
   - `list_memories(user_id, session_id?)` — list all stored memories for a user
   - `forget(user_id, memory_id?)` — delete specific memory or all user memories
-- [ ] **7.2.5** Wire `MemoryService` into `api/dependencies.py`:
+- [x] **7.2.5** Wire `MemoryService` into `api/dependencies.py`:
   ```python
   def get_memory_service(settings: Settings = Depends(get_settings)) -> MemoryService:
       if settings.MEM0_ENABLED:
@@ -723,23 +723,23 @@ Vaults (registered at runtime):
           adapter = NoOpMemoryAdapter()
       return MemoryService(adapter)
   ```
-- [ ] **7.2.6** Add unit tests in `backend/tests/unit/application/test_memory_service.py` (mock MemoryPort)
+- [x] **7.2.6** Add unit tests in `backend/tests/unit/application/test_memory_service.py` (mock MemoryPort)
 
 ### Story 7.3: MCP Tools — Memory-Augmented Search
 
-- [ ] **7.3.1** Enhance the existing `search_knowledge` MCP tool to be memory-aware:
+- [x] **7.3.1** Enhance the existing `search_knowledge` MCP tool to be memory-aware:
   - Accept optional `user_id` parameter (identifies the calling agent/user)
   - Before searching vaults, call `memory_service.get_context(user_id, query)` to retrieve relevant memories
   - Append memory context to the search response as a `memory_context` field
   - After returning results, call `memory_service.record_interaction(user_id, session_id, messages)` to store the query and top results as a conversation memory
-- [ ] **7.3.2** Add new MCP tools for explicit memory operations:
+- [x] **7.3.2** Add new MCP tools for explicit memory operations:
   - `remember(user_id, content, metadata?)` — manually store a memory (e.g., "I'm working on the payments integration")
   - `recall(user_id, query, limit?)` — search memories without searching vaults
   - `forget(user_id, memory_id?)` — delete a specific memory or all memories
   - `list_memories(user_id, limit?)` — list stored memories for the user
-- [ ] **7.3.3** Ensure all memory operations are scoped by `user_id` — different MCP clients / developers get isolated memories
-- [ ] **7.3.4** Memory layer failures are logged but never propagate as errors to MCP clients — search always works, memory is best-effort
-- [ ] **7.3.5** Add MCP tool for preserving session context across AI agent handoffs:
+- [x] **7.3.3** Ensure all memory operations are scoped by `user_id` — different MCP clients / developers get isolated memories
+- [x] **7.3.4** Memory layer failures are logged but never propagate as errors to MCP clients — search always works, memory is best-effort
+- [x] **7.3.5** Add MCP tool for preserving session context across AI agent handoffs:
   - `preserve_context(user_id, session_id, context)` — allows an AI LLM to save its current session context (conversation summary, active task state, key decisions, relevant vault/document references, unresolved questions) so that the **next AI agent** picking up the same task can restore full situational awareness
   - `context` payload structure:
     ```json
@@ -753,24 +753,24 @@ Vaults (registered at runtime):
     }
     ```
   - Stored as a structured memory entry with `type=session_context` metadata, scoped by `user_id` and `session_id`
-- [ ] **7.3.6** Add MCP tool for restoring preserved context:
+- [x] **7.3.6** Add MCP tool for restoring preserved context:
   - `restore_context(user_id, session_id?)` — retrieves the most recent preserved session context for the user (or a specific session), allowing the next AI agent to bootstrap its understanding before starting work
   - If no `session_id` is provided, returns the latest preserved context for the `user_id`
   - Returns the full context payload plus metadata (timestamp, originating agent/session)
-- [ ] **7.3.7** Context preservation is best-effort and optional — agents that don't call `preserve_context` still benefit from the implicit memory captured by `search_knowledge` (Story 7.3.1)
-- [ ] **7.3.8** Add integration tests for memory-augmented MCP tools (including context preservation and restoration)
+- [x] **7.3.7** Context preservation is best-effort and optional — agents that don't call `preserve_context` still benefit from the implicit memory captured by `search_knowledge` (Story 7.3.1)
+- [x] **7.3.8** Add integration tests for memory-augmented MCP tools (including context preservation and restoration)
 
 ### Story 7.4: Memory Management REST API
 
-- [ ] **7.4.1** Create `backend/app/api/memory.py` — thin HTTP routes:
+- [x] **7.4.1** Create `backend/app/api/memory.py` — thin HTTP routes:
   - `POST /api/memory` — store a memory: `{ user_id, messages, session_id?, metadata? }`
   - `GET /api/memory/{user_id}` — list all memories for a user (optional `session_id` filter)
   - `GET /api/memory/{user_id}/search` — search memories: `{ query, limit? }`
   - `DELETE /api/memory/{user_id}` — delete all memories for a user
   - `DELETE /api/memory/{user_id}/{memory_id}` — delete a specific memory
-- [ ] **7.4.2** Add Pydantic request/response models: `AddMemoryRequest`, `MemorySearchRequest`, `MemoryResponse`, `MemoryListResponse`
-- [ ] **7.4.3** Add `GET /api/memory/stats` — return total memories, active users, memory table size
-- [ ] **7.4.4** Add integration tests for memory REST endpoints
+- [x] **7.4.2** Add Pydantic request/response models: `AddMemoryRequest`, `MemorySearchRequest`, `MemoryResponse`, `MemoryListResponse`
+- [x] **7.4.3** Add `GET /api/memory/stats` — return total memories, active users, memory table size
+- [x] **7.4.4** Add integration tests for memory REST endpoints
 
 ---
 
