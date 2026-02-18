@@ -9,7 +9,6 @@ export default function IndexingPage() {
   const [vaults, setVaults] = useState<Vault[]>([]);
   const [jobs, setJobs] = useState<IndexingJob[]>([]);
   const [selectedVault, setSelectedVault] = useState("");
-  const [indexTarget, setIndexTarget] = useState<Vault | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IndexingJob | null>(null);
   const [stats, setStats] = useState<DocumentStats | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -30,18 +29,6 @@ export default function IndexingPage() {
     return () => clearInterval(interval);
   }, [selectedVault]);
 
-  const handleIndex = async () => {
-    if (!indexTarget) return;
-    try {
-      await api.triggerIndex(indexTarget.id);
-      toast("Indexing started", "success");
-      setIndexTarget(null);
-      loadJobs();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to start indexing", "error");
-    }
-  };
-
   const handleCancelJob = async (jobId: string) => {
     try {
       await api.cancelIndexingJob(jobId);
@@ -49,6 +36,16 @@ export default function IndexingPage() {
       loadJobs();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to cancel job", "error");
+    }
+  };
+
+  const handlePauseJob = async (jobId: string) => {
+    try {
+      await api.pauseIndexingJob(jobId);
+      toast("Job paused — resume it any time", "success");
+      loadJobs();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to pause job", "error");
     }
   };
 
@@ -79,6 +76,7 @@ export default function IndexingPage() {
     running: "bg-info-muted text-info",
     completed: "bg-success-muted text-success",
     failed: "bg-danger-muted text-danger",
+    paused: "bg-surface-tertiary text-text-muted",
   };
 
   return (
@@ -136,32 +134,6 @@ export default function IndexingPage() {
           </div>
         </div>
       )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-        {vaults
-          .filter((v) => v.source_type !== "manual" && v.enabled)
-          .map((vault) => {
-            const isRunning = jobs.some(
-              (j) => j.vault_id === vault.id && (j.status === "running" || j.status === "pending"),
-            );
-            return (
-              <div
-                key={vault.id}
-                className="bg-surface-secondary border border-border-primary rounded-xl p-4"
-              >
-                <h3 className="font-semibold text-text-primary">{vault.name}</h3>
-                <p className="text-xs text-text-muted mt-1 truncate">{vault.repo_url}</p>
-                <button
-                  onClick={() => setIndexTarget(vault)}
-                  disabled={isRunning}
-                  className="mt-3 w-full bg-accent text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  {isRunning ? "Indexing..." : "Trigger Re-index"}
-                </button>
-              </div>
-            );
-          })}
-      </div>
 
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-semibold text-text-primary">Job History</h2>
@@ -261,24 +233,33 @@ export default function IndexingPage() {
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     {job.status === "running" && (
-                      <button
-                        onClick={() => handleCancelJob(job.id)}
-                        className="text-xs text-danger hover:text-danger-hover font-medium transition-colors"
-                        title="Cancel job"
-                      >
-                        Cancel
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handlePauseJob(job.id)}
+                          className="text-xs text-warning hover:text-warning font-medium transition-colors"
+                          title="Pause job — progress is saved and can be resumed"
+                        >
+                          Pause
+                        </button>
+                        <button
+                          onClick={() => handleCancelJob(job.id)}
+                          className="text-xs text-danger hover:text-danger-hover font-medium transition-colors"
+                          title="Cancel job"
+                        >
+                          Cancel
+                        </button>
+                      </>
                     )}
-                    {(job.status === "failed" || (job.status === "running" && job.documents_processed === 0 && job.files_total > 0)) && (
+                    {(job.status === "paused" || job.status === "failed" || (job.status === "running" && job.documents_processed === 0 && job.files_total > 0)) && (
                       <button
                         onClick={() => handleResumeJob(job.vault_id)}
                         className="text-xs text-accent hover:text-accent-hover font-medium transition-colors"
-                        title="Resume/retry indexing"
+                        title={job.status === "paused" ? "Resume from where it left off" : "Retry indexing"}
                       >
-                        Retry
+                        {job.status === "paused" ? "Resume" : "Retry"}
                       </button>
                     )}
-                    {(job.status === "completed" || job.status === "failed") && (
+                    {(job.status === "completed" || job.status === "failed" || job.status === "paused") && (
                       <button
                         onClick={() => setDeleteTarget(job)}
                         className="text-xs text-text-muted hover:text-danger font-medium transition-colors"
@@ -298,15 +279,6 @@ export default function IndexingPage() {
           <div className="text-center py-12 text-text-muted">No indexing jobs yet</div>
         )}
       </div>
-
-      <ConfirmDialog
-        open={!!indexTarget}
-        title="Trigger Re-index"
-        message={`Start re-indexing "${indexTarget?.name}"? This will pull the latest changes and re-process all documents.`}
-        confirmLabel="Start Indexing"
-        onConfirm={handleIndex}
-        onCancel={() => setIndexTarget(null)}
-      />
 
       <ConfirmDialog
         open={!!deleteTarget}

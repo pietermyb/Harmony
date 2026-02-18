@@ -16,6 +16,10 @@ _lock = asyncio.Lock()
 # The _index_files loop checks this set before processing each file.
 _cancelled_vaults: set[UUID] = set()
 
+# Vault IDs for which a pause has been requested.  The worker will stop after
+# the current file and leave the job in PAUSED state so it can be resumed.
+_paused_vaults: set[UUID] = set()
+
 
 def request_vault_cancellation(vault_id: UUID) -> None:
     """Signal the running worker for *vault_id* to stop after the current file."""
@@ -24,6 +28,15 @@ def request_vault_cancellation(vault_id: UUID) -> None:
 
 def is_vault_cancelled(vault_id: UUID) -> bool:
     return vault_id in _cancelled_vaults
+
+
+def request_vault_pause(vault_id: UUID) -> None:
+    """Signal the running worker for *vault_id* to pause after the current file."""
+    _paused_vaults.add(vault_id)
+
+
+def is_vault_paused(vault_id: UUID) -> bool:
+    return vault_id in _paused_vaults
 
 
 async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
@@ -59,6 +72,7 @@ async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
             logger.exception("Indexing task failed for vault %s", vault_id)
         finally:
             _cancelled_vaults.discard(vault_id)
+            _paused_vaults.discard(vault_id)
             async with _lock:
                 _running_vaults.discard(vault_id)
 
@@ -102,4 +116,5 @@ def _build_indexing_service(session, is_cancelled=None):
             deployment=settings.CLASSIFICATION_DEPLOYMENT,
         ),
         is_cancelled=is_cancelled,
+        is_paused=lambda: is_vault_paused(vault_id),
     )

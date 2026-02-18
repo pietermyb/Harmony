@@ -28,3 +28,8 @@ class IndexingAlreadyRunning(DomainError):
 class IndexingCancelled(DomainError):
     def __init__(self) -> None:
         super().__init__("Indexing cancelled by user")
+
+
+class IndexingPaused(DomainError):
+    def __init__(self) -> None:
+        super().__init__("Indexing paused by user")

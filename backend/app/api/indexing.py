@@ -72,7 +72,7 @@ async def delete_job(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     if job.status.value == "running":
-        raise HTTPException(status_code=400, detail="Cancel the job before deleting it")
+        raise HTTPException(status_code=400, detail="Cancel or pause the job before deleting it")
 
     deleted = await job_repo.delete(job_id)
     if not deleted:
@@ -113,3 +113,38 @@ async def cancel_job(
     await job_repo.update(job)
 
     return {"message": "Job cancelled", "job_id": str(job_id)}
+
+
+@router.post("/jobs/{job_id}/pause")
+async def pause_job(
+    job_id: UUID,
+    job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
+):
+    """Pause a running indexing job.
+
+    Marks the job as paused in the database AND signals the background worker
+    to stop after the current file.  The job can be resumed later via the
+    vault resume endpoint, which will skip already-indexed files.
+    """
+    from fastapi import HTTPException
+
+    job = await job_repo.get_by_id(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    if job.status.value != "running":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot pause job with status {job.status.value}",
+        )
+
+    from app.domain.entities import IndexingStatus
+    from app.workers.indexing_worker import request_vault_pause
+
+    request_vault_pause(job.vault_id)
+
+    job.status = IndexingStatus.PAUSED
+    job.current_file = ""
+    await job_repo.update(job)
+
+    return {"message": "Job paused", "job_id": str(job_id)}

@@ -46,6 +46,7 @@ class VaultModel(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     docs_base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     github_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    local_path: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow

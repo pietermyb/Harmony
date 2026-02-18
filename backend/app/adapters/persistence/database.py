@@ -56,6 +56,7 @@ async def init_db() -> None:
             "ALTER TABLE vaults ADD COLUMN IF NOT EXISTS version_aware BOOLEAN DEFAULT FALSE",
             "ALTER TABLE vaults ADD COLUMN IF NOT EXISTS exclude_patterns TEXT[] DEFAULT '{}'",
             "ALTER TABLE vaults ADD COLUMN IF NOT EXISTS metadata_extraction VARCHAR(50) DEFAULT 'none'",
+            "ALTER TABLE vaults ADD COLUMN IF NOT EXISTS local_path TEXT DEFAULT ''",
             "ALTER TABLE indexing_jobs ADD COLUMN IF NOT EXISTS current_file TEXT DEFAULT ''",
             "ALTER TABLE indexing_jobs ADD COLUMN IF NOT EXISTS error_message TEXT DEFAULT ''",
             "ALTER TABLE indexing_jobs ADD COLUMN IF NOT EXISTS files_total INTEGER DEFAULT 0",

@@ -1,6 +1,7 @@
 # =========================
 # Cloned external repos (not ours to track)
 # =========================
+git_root/
 documentation/
 
 # =========================

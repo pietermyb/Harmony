@@ -119,6 +119,8 @@ export const api = {
   },
   cancelIndexingJob: (jobId: string) =>
     request<{ message: string; job_id: string }>(`/indexing/jobs/${jobId}/cancel`, { method: "POST" }),
+  pauseIndexingJob: (jobId: string) =>
+    request<{ message: string; job_id: string }>(`/indexing/jobs/${jobId}/pause`, { method: "POST" }),
   deleteIndexingJob: (jobId: string) =>
     request<void>(`/indexing/jobs/${jobId}`, { method: "DELETE" }),
   resumeIndexing: (vaultId: string) =>

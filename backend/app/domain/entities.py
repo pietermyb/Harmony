@@ -33,6 +33,7 @@ class IndexingStatus(str, enum.Enum):
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
+    PAUSED = "paused"
 
 
 @dataclass
@@ -49,6 +50,10 @@ class Vault:
     enabled: bool = True
     docs_base_url: str | None = None
     github_token: str | None = None
+    # Explicit local filesystem path for the repo/files cache. When set this is
+    # used directly as the cache directory, decoupling it from vault.name so
+    # that renames or docker-compose volume mounts never break indexing.
+    local_path: str = ""
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=_utcnow)
     updated_at: datetime = field(default_factory=_utcnow)

@@ -23,7 +23,7 @@ services:
     ports:
       - "${BACKEND_HOST_PORT:-8001}:8000"
     volumes:
-      - ./documentation:/data/repo-cache/backbase-io
+      - ./git_root:/data/repo-cache
     depends_on:
       db:
         condition: service_healthy

@@ -42,6 +42,7 @@ class CreateVaultRequest(BaseModel):
     metadata_extraction: str = "none"
     docs_base_url: str | None = None
     github_token: str | None = None
+    local_path: str = ""
 
     @model_validator(mode="after")
     def _validate_source(self) -> "CreateVaultRequest":
@@ -62,6 +63,7 @@ class UpdateVaultRequest(BaseModel):
     enabled: bool | None = None
     docs_base_url: str | None = None
     github_token: str | None = None
+    local_path: str | None = None
 
 
 class VaultResponse(BaseModel):
@@ -78,6 +80,7 @@ class VaultResponse(BaseModel):
     enabled: bool
     docs_base_url: str | None
     github_token_set: bool
+    local_path: str
     created_at: str
     updated_at: str
 
@@ -85,6 +88,21 @@ class VaultResponse(BaseModel):
 class VaultListResponse(BaseModel):
     vaults: list[VaultResponse]
     total: int
+
+
+def _vault_cache_dir(vault: Vault) -> Path:
+    """Return the local filesystem path used for this vault's files / git clone.
+
+    If the vault has an explicit ``local_path`` set, that is used directly so
+    that the path is fully decoupled from the vault's display name.  This means
+    docker-compose volume mounts and git clones survive vault renames.
+
+    Falls back to ``REPO_CACHE_DIR / vault.name`` for vaults that predate the
+    field or where no override is needed.
+    """
+    if vault.local_path:
+        return Path(vault.local_path)
+    return Path(settings.REPO_CACHE_DIR) / vault.name
 
 
 def _vault_to_response(vault: Vault) -> VaultResponse:
@@ -102,6 +120,7 @@ def _vault_to_response(vault: Vault) -> VaultResponse:
         enabled=vault.enabled,
         docs_base_url=vault.docs_base_url,
         github_token_set=bool(vault.github_token),
+        local_path=vault.local_path,
         created_at=vault.created_at.isoformat(),
         updated_at=vault.updated_at.isoformat(),
     )
@@ -133,6 +152,7 @@ async def create_vault(
         metadata_extraction=MetadataExtraction(request.metadata_extraction),
         docs_base_url=request.docs_base_url,
         github_token=request.github_token or None,
+        local_path=request.local_path,
     )
     created = await service.register_vault(vault)
     return _vault_to_response(created)
@@ -278,7 +298,7 @@ async def upload_documents(
             detail=f"Vault '{vault.name}' is not an upload-type vault (source_type={vault.source_type.value})",
         )
 
-    upload_dir = Path(settings.REPO_CACHE_DIR) / vault.name
+    upload_dir = _vault_cache_dir(vault)
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     classification = {
@@ -339,7 +359,7 @@ async def list_uploads(
             detail=f"Vault '{vault.name}' is not an upload-type vault",
         )
 
-    upload_dir = Path(settings.REPO_CACHE_DIR) / vault.name
+    upload_dir = _vault_cache_dir(vault)
     if not upload_dir.exists():
         return {"vault_id": str(vault_id), "files": [], "total": 0}
 

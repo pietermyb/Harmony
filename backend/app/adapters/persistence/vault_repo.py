@@ -61,6 +61,7 @@ class VaultRepositoryPG:
                 enabled=vault.enabled,
                 docs_base_url=vault.docs_base_url,
                 github_token=vault.github_token,
+                local_path=vault.local_path,
             )
         )
         await self._session.flush()
@@ -86,6 +87,7 @@ def _to_model(vault: Vault) -> VaultModel:
         enabled=vault.enabled,
         docs_base_url=vault.docs_base_url,
         github_token=vault.github_token,
+        local_path=vault.local_path,
     )
 
 
@@ -104,6 +106,7 @@ def _to_entity(model: VaultModel) -> Vault:
         enabled=model.enabled,
         docs_base_url=model.docs_base_url,
         github_token=model.github_token,
+        local_path=model.local_path or "",
         created_at=model.created_at,
         updated_at=model.updated_at,
     )

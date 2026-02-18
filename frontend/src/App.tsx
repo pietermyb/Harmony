@@ -1,11 +1,10 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Layout from "./components/Layout";
 import SearchPage from "./pages/SearchPage";
 import VaultsPage from "./pages/VaultsPage";
 import DocumentsPage from "./pages/DocumentsPage";
-import KnowledgePage from "./pages/KnowledgePage";
 import IndexingPage from "./pages/IndexingPage";
 import SettingsPage from "./pages/SettingsPage";
 import MemoryPage from "./pages/MemoryPage";
@@ -29,7 +28,7 @@ export default function App() {
           <Route path="/" element={<SearchPage />} />
           <Route path="/vaults" element={<VaultsPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
-          <Route path="/knowledge" element={<KnowledgePage />} />
+          <Route path="/knowledge" element={<Navigate to="/vaults" replace />} />
           <Route path="/indexing" element={<IndexingPage />} />
           <Route
             path="/graph"

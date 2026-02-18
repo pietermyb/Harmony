@@ -11,7 +11,7 @@ from pathlib import Path
 from uuid import UUID
 
 from app.domain.entities import Document, IndexingJob, IndexingStatus, MetadataExtraction, Vault
-from app.domain.exceptions import IndexingAlreadyRunning, IndexingCancelled, VaultNotFound
+from app.domain.exceptions import IndexingAlreadyRunning, IndexingCancelled, IndexingPaused, VaultNotFound
 from app.domain.protocols import (
     DocProcessorPort,
     DocumentRepository,
@@ -42,6 +42,7 @@ class IndexingService:
         session=None,
         classification_service: ClassificationService | None = None,
         is_cancelled: Callable[[], bool] | None = None,
+        is_paused: Callable[[], bool] | None = None,
     ) -> None:
         self._git = git
         self._processor = processor
@@ -54,6 +55,7 @@ class IndexingService:
         self._session = session
         self._classification_service = classification_service
         self._is_cancelled = is_cancelled or (lambda: False)
+        self._is_paused = is_paused or (lambda: False)
 
     # ------------------------------------------------------------------
     # Full index
@@ -74,7 +76,10 @@ class IndexingService:
             await self._session.commit()
 
         try:
-            cache_dir = str(Path(self._repo_cache_dir) / vault.name)
+            if vault.local_path:
+                cache_dir = vault.local_path
+            else:
+                cache_dir = str(Path(self._repo_cache_dir) / vault.name)
             cache_path = Path(cache_dir)
 
             # GitHub vaults: auto-clone or pull from GitHub using HTTPS + optional token
@@ -154,6 +159,11 @@ class IndexingService:
                 job.documents_processed,
             )
 
+        except IndexingPaused:
+            job.status = IndexingStatus.PAUSED
+            job.current_file = ""
+            logger.info("Indexing paused vault=%s docs=%d", vault.name, job.documents_processed)
+
         except Exception as exc:
             job.status = IndexingStatus.FAILED
             job.current_file = ""
@@ -195,7 +205,10 @@ class IndexingService:
             await self._session.commit()
 
         try:
-            cache_dir = str(Path(self._repo_cache_dir) / vault.name)
+            if vault.local_path:
+                cache_dir = vault.local_path
+            else:
+                cache_dir = str(Path(self._repo_cache_dir) / vault.name)
             cache_path = Path(cache_dir)
 
             # GitHub vaults: pull latest changes before incremental diff
@@ -284,6 +297,15 @@ class IndexingService:
                 job.documents_processed,
             )
 
+        except IndexingPaused:
+            job.status = IndexingStatus.PAUSED
+            job.current_file = ""
+            logger.info(
+                "Incremental indexing paused vault=%s docs=%d",
+                vault.name,
+                job.documents_processed,
+            )
+
         except Exception as exc:
             job.status = IndexingStatus.FAILED
             job.current_file = ""
@@ -342,14 +364,20 @@ class IndexingService:
         return await self._job_repo.create(job)
 
     async def _resume_or_create_job(self, vault: Vault) -> IndexingJob:
-        """Resume existing running job or create a new one."""
+        """Resume an existing running or paused job, or create a new one."""
         latest_job = await self._job_repo.get_latest_by_vault(vault.id)
-        if latest_job and latest_job.status == IndexingStatus.RUNNING:
+        if latest_job and latest_job.status in (
+            IndexingStatus.RUNNING,
+            IndexingStatus.PAUSED,
+        ):
             logger.info(
-                "Resuming existing job vault=%s docs_processed=%d",
+                "Resuming existing job vault=%s docs_processed=%d status=%s",
                 vault.name,
                 latest_job.documents_processed,
+                latest_job.status.value,
             )
+            latest_job.status = IndexingStatus.RUNNING
+            await self._job_repo.update(latest_job)
             return latest_job
 
         job = IndexingJob(vault_id=vault.id, status=IndexingStatus.RUNNING)
@@ -380,6 +408,8 @@ class IndexingService:
         for file_path in files:
             if self._is_cancelled():
                 raise IndexingCancelled()
+            if self._is_paused():
+                raise IndexingPaused()
 
             try:
                 # Update job to show current file being processed and commit immediately

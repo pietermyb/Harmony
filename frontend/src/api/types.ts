@@ -14,6 +14,7 @@ export interface Vault {
   enabled: boolean;
   docs_base_url: string | null;
   github_token_set: boolean;
+  local_path: string;
   created_at: string;
   updated_at: string;
 }
@@ -48,6 +49,7 @@ export interface CreateVaultRequest {
   metadata_extraction?: string;
   docs_base_url?: string;
   github_token?: string;
+  local_path?: string;
 }
 
 export interface UploadedFile {
@@ -131,7 +133,7 @@ export interface DocumentStats {
 export interface IndexingJob {
   id: string;
   vault_id: string;
-  status: "pending" | "running" | "completed" | "failed";
+  status: "pending" | "running" | "completed" | "failed" | "paused";
   commit_sha: string;
   started_at: string | null;
   completed_at: string | null;
