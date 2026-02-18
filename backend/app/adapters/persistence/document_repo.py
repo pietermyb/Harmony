@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, distinct, func, select, text
+from sqlalchemy import delete, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities import Document
@@ -57,9 +57,7 @@ class DocumentRepositoryPG:
         vault_ids: list[UUID] | None = None,
         filters: dict[str, Any] | None = None,
     ) -> list[tuple[Document, float]]:
-        distance = DocumentModel.embedding.cosine_distance(embedding).label(
-            "distance"
-        )
+        distance = DocumentModel.embedding.cosine_distance(embedding).label("distance")
         stmt = (
             select(DocumentModel, distance)
             .where(DocumentModel.embedding.isnot(None))
@@ -80,9 +78,7 @@ class DocumentRepositoryPG:
 
         result = await self._session.execute(stmt)
         rows = result.all()
-        return [
-            (_to_entity(row[0]), 1.0 - float(row[1])) for row in rows
-        ]
+        return [(_to_entity(row[0]), 1.0 - float(row[1])) for row in rows]
 
     async def delete(self, document_id: UUID) -> None:
         await self._session.execute(
@@ -97,9 +93,7 @@ class DocumentRepositoryPG:
         await self._session.flush()
         return result.rowcount  # type: ignore[return-value]
 
-    async def delete_by_file_paths(
-        self, vault_id: UUID, file_paths: list[str]
-    ) -> int:
+    async def delete_by_file_paths(self, vault_id: UUID, file_paths: list[str]) -> int:
         result = await self._session.execute(
             delete(DocumentModel).where(
                 DocumentModel.vault_id == vault_id,
@@ -109,9 +103,7 @@ class DocumentRepositoryPG:
         await self._session.flush()
         return result.rowcount  # type: ignore[return-value]
 
-    async def get_stats(
-        self, vault_id: UUID | None = None
-    ) -> dict[str, Any]:
+    async def get_stats(self, vault_id: UUID | None = None) -> dict[str, Any]:
         base = select(func.count(DocumentModel.id).label("total_chunks"))
         if vault_id:
             base = base.where(DocumentModel.vault_id == vault_id)
@@ -120,9 +112,7 @@ class DocumentRepositoryPG:
 
         files_stmt = select(
             func.count(
-                distinct(
-                    func.concat(DocumentModel.vault_id, DocumentModel.file_path)
-                )
+                distinct(func.concat(DocumentModel.vault_id, DocumentModel.file_path))
             )
         )
         if vault_id:
@@ -146,25 +136,17 @@ class DocumentRepositoryPG:
         facets: dict[str, list[str]] = {}
         for col_name in ("product", "capability", "platform", "content_type"):
             col = getattr(DocumentModel, col_name)
-            stmt = (
-                select(distinct(col))
-                .where(col != "")
-                .order_by(col)
-            )
+            stmt = select(distinct(col)).where(col != "").order_by(col)
             if vault_ids:
                 stmt = stmt.where(DocumentModel.vault_id.in_(vault_ids))
             result = await self._session.execute(stmt)
             facets[col_name] = [row[0] for row in result.all()]
 
-        vault_stmt = select(VaultModel.id, VaultModel.name).order_by(
-            VaultModel.name
-        )
+        vault_stmt = select(VaultModel.id, VaultModel.name).order_by(VaultModel.name)
         if vault_ids:
             vault_stmt = vault_stmt.where(VaultModel.id.in_(vault_ids))
         vault_result = await self._session.execute(vault_stmt)
-        facets["vaults"] = [
-            f"{row[0]}:{row[1]}" for row in vault_result.all()
-        ]
+        facets["vaults"] = [f"{row[0]}:{row[1]}" for row in vault_result.all()]
 
         return facets
 
@@ -216,10 +198,7 @@ class DocumentRepositoryPG:
         if vault_ids:
             stmt = stmt.where(DocumentModel.vault_id.in_(vault_ids))
         result = await self._session.execute(stmt)
-        return [
-            {"product": row[0], "document_count": row[1]}
-            for row in result.all()
-        ]
+        return [{"product": row[0], "document_count": row[1]} for row in result.all()]
 
     async def list_sources(
         self,

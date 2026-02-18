@@ -34,20 +34,12 @@ class VaultModel(Base):
     source_type: Mapped[str] = mapped_column(String(20), default="git")
     repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     branch: Mapped[str] = mapped_column(String(255), default="main")
-    file_extensions: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), default=[".adoc"]
-    )
-    exclude_patterns: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), default=[]
-    )
+    file_extensions: Mapped[list[str]] = mapped_column(ARRAY(Text), default=[".adoc"])
+    exclude_patterns: Mapped[list[str]] = mapped_column(ARRAY(Text), default=[])
     version_aware: Mapped[bool] = mapped_column(Boolean, default=False)
-    metadata_extraction: Mapped[str] = mapped_column(
-        String(50), default="none"
-    )
+    metadata_extraction: Mapped[str] = mapped_column(String(50), default="none")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -83,21 +75,15 @@ class DocumentModel(Base):
 
     product: Mapped[str] = mapped_column(String(255), default="", index=True)
     version: Mapped[str] = mapped_column(String(50), default="")
-    capability: Mapped[str] = mapped_column(
-        String(255), default="", index=True
-    )
+    capability: Mapped[str] = mapped_column(String(255), default="", index=True)
     platform: Mapped[str] = mapped_column(String(100), default="", index=True)
-    content_type: Mapped[str] = mapped_column(
-        String(100), default="", index=True
-    )
+    content_type: Mapped[str] = mapped_column(String(100), default="", index=True)
 
     embedding: Mapped[list[float] | None] = mapped_column(
         Vector(settings.EMBEDDING_DIM), nullable=True
     )
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -116,12 +102,8 @@ class IndexingJobModel(Base):
     )
     status: Mapped[str] = mapped_column(String(20), default="pending")
     commit_sha: Mapped[str] = mapped_column(String(40), default="")
-    started_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime, nullable=True
-    )
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     documents_processed: Mapped[int] = mapped_column(Integer, default=0)
     files_total: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str] = mapped_column(Text, default="")

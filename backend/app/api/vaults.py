@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +11,6 @@ from pydantic import BaseModel, Field, model_validator
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.application.vault_service import VaultService
 from app.domain.entities import MetadataExtraction, SourceType, Vault
-from app.domain.exceptions import DomainError
 from app.workers.indexing_worker import is_vault_indexing, start_indexing_task
 
 from .dependencies import get_job_repo, get_vault_service
@@ -101,22 +101,19 @@ async def create_vault(
     request: CreateVaultRequest,
     service: VaultService = Depends(get_vault_service),
 ):
-    try:
-        vault = Vault(
-            name=request.name,
-            description=request.description,
-            source_type=SourceType(request.source_type),
-            repo_url=request.repo_url,
-            branch=request.branch,
-            file_extensions=request.file_extensions,
-            exclude_patterns=request.exclude_patterns,
-            version_aware=request.version_aware,
-            metadata_extraction=MetadataExtraction(request.metadata_extraction),
-        )
-        created = await service.register_vault(vault)
-        return _vault_to_response(created)
-    except DomainError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+    vault = Vault(
+        name=request.name,
+        description=request.description,
+        source_type=SourceType(request.source_type),
+        repo_url=request.repo_url,
+        branch=request.branch,
+        file_extensions=request.file_extensions,
+        exclude_patterns=request.exclude_patterns,
+        version_aware=request.version_aware,
+        metadata_extraction=MetadataExtraction(request.metadata_extraction),
+    )
+    created = await service.register_vault(vault)
+    return _vault_to_response(created)
 
 
 @router.get("/{vault_id}")
@@ -124,11 +121,8 @@ async def get_vault(
     vault_id: UUID,
     service: VaultService = Depends(get_vault_service),
 ):
-    try:
-        vault = await service.get_vault(vault_id)
-        return _vault_to_response(vault)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    vault = await service.get_vault(vault_id)
+    return _vault_to_response(vault)
 
 
 @router.get("/{vault_id}/status")
@@ -137,10 +131,7 @@ async def get_vault_status(
     service: VaultService = Depends(get_vault_service),
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
 ):
-    try:
-        vault = await service.get_vault(vault_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    vault = await service.get_vault(vault_id)
 
     latest_job = await job_repo.get_latest_by_vault(vault_id)
     job_info = None
@@ -149,8 +140,12 @@ async def get_vault_status(
             "id": str(latest_job.id),
             "status": latest_job.status.value,
             "commit_sha": latest_job.commit_sha,
-            "started_at": latest_job.started_at.isoformat() if latest_job.started_at else None,
-            "completed_at": latest_job.completed_at.isoformat() if latest_job.completed_at else None,
+            "started_at": (
+                latest_job.started_at.isoformat() if latest_job.started_at else None
+            ),
+            "completed_at": (
+                latest_job.completed_at.isoformat() if latest_job.completed_at else None
+            ),
             "documents_processed": latest_job.documents_processed,
             "files_total": latest_job.files_total,
             "error_message": latest_job.error_message,
@@ -171,18 +166,15 @@ async def update_vault(
     request: UpdateVaultRequest,
     service: VaultService = Depends(get_vault_service),
 ):
-    try:
-        updates = request.model_dump(exclude_unset=True)
-        if "metadata_extraction" in updates:
-            updates["metadata_extraction"] = MetadataExtraction(
-                updates["metadata_extraction"]
-            )
-        if "source_type" in updates:
-            updates["source_type"] = SourceType(updates["source_type"])
-        vault = await service.update_vault(vault_id, **updates)
-        return _vault_to_response(vault)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    updates = request.model_dump(exclude_unset=True)
+    if "metadata_extraction" in updates:
+        updates["metadata_extraction"] = MetadataExtraction(
+            updates["metadata_extraction"]
+        )
+    if "source_type" in updates:
+        updates["source_type"] = SourceType(updates["source_type"])
+    vault = await service.update_vault(vault_id, **updates)
+    return _vault_to_response(vault)
 
 
 @router.delete("/{vault_id}", status_code=204)
@@ -190,10 +182,7 @@ async def delete_vault(
     vault_id: UUID,
     service: VaultService = Depends(get_vault_service),
 ):
-    try:
-        await service.delete_vault(vault_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    await service.delete_vault(vault_id)
 
 
 @router.post("/{vault_id}/index", status_code=202)
@@ -201,18 +190,13 @@ async def trigger_indexing(
     vault_id: UUID,
     service: VaultService = Depends(get_vault_service),
 ):
-    try:
-        vault = await service.get_vault(vault_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    vault = await service.get_vault(vault_id)
 
     if is_vault_indexing(vault_id):
         raise HTTPException(
             status_code=409,
             detail=f"Indexing already in progress for vault: {vault.name}",
         )
-
-    import asyncio
 
     asyncio.create_task(start_indexing_task(vault_id))
     return {"message": "Indexing started", "vault_id": str(vault_id)}

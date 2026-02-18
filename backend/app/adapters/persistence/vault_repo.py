@@ -62,12 +62,10 @@ class VaultRepositoryPG:
             )
         )
         await self._session.flush()
-        return (await self.get_by_id(vault.id))  # type: ignore[return-value]
+        return await self.get_by_id(vault.id)  # type: ignore[return-value]
 
     async def delete(self, vault_id: UUID) -> None:
-        await self._session.execute(
-            delete(VaultModel).where(VaultModel.id == vault_id)
-        )
+        await self._session.execute(delete(VaultModel).where(VaultModel.id == vault_id))
         await self._session.flush()
 
 

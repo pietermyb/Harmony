@@ -23,9 +23,7 @@ async def health(session: AsyncSession = Depends(get_session)):
 
     if db_ok:
         try:
-            result = await session.execute(
-                select(func.count(VaultModel.id))
-            )
+            result = await session.execute(select(func.count(VaultModel.id)))
             vault_count = result.scalar() or 0
 
             latest_job_result = await session.execute(
@@ -38,8 +36,16 @@ async def health(session: AsyncSession = Depends(get_session)):
                 index_status = {
                     "status": latest_job.status,
                     "vault_id": str(latest_job.vault_id),
-                    "started_at": latest_job.started_at.isoformat() if latest_job.started_at else None,
-                    "completed_at": latest_job.completed_at.isoformat() if latest_job.completed_at else None,
+                    "started_at": (
+                        latest_job.started_at.isoformat()
+                        if latest_job.started_at
+                        else None
+                    ),
+                    "completed_at": (
+                        latest_job.completed_at.isoformat()
+                        if latest_job.completed_at
+                        else None
+                    ),
                     "documents_processed": latest_job.documents_processed,
                 }
         except Exception:

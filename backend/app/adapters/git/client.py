@@ -16,9 +16,7 @@ class GitClient:
         target = Path(target_dir)
         if (target / ".git").exists():
             logger.info("Pulling %s in %s", branch, target_dir)
-            await self._run(
-                "git", "-C", target_dir, "fetch", "origin", branch
-            )
+            await self._run("git", "-C", target_dir, "fetch", "origin", branch)
             await self._run(
                 "git", "-C", target_dir, "reset", "--hard", f"origin/{branch}"
             )
@@ -26,23 +24,30 @@ class GitClient:
             logger.info("Cloning %s into %s", repo_url, target_dir)
             target.parent.mkdir(parents=True, exist_ok=True)
             await self._run(
-                "git", "clone", "--branch", branch, "--single-branch",
-                repo_url, target_dir,
+                "git",
+                "clone",
+                "--branch",
+                branch,
+                "--single-branch",
+                repo_url,
+                target_dir,
             )
         return await self.get_last_commit_hash(target_dir)
 
     async def get_last_commit_hash(self, target_dir: str) -> str:
         proc = await asyncio.create_subprocess_exec(
-            "git", "-C", target_dir, "rev-parse", "HEAD",
+            "git",
+            "-C",
+            target_dir,
+            "rev-parse",
+            "HEAD",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
         stdout, _ = await proc.communicate()
         return stdout.decode().strip()
 
-    async def list_files(
-        self, target_dir: str, extensions: list[str]
-    ) -> list[str]:
+    async def list_files(self, target_dir: str, extensions: list[str]) -> list[str]:
         target = Path(target_dir)
         result: list[str] = []
         for ext in extensions:
@@ -54,8 +59,13 @@ class GitClient:
     ) -> list[str]:
         """Return files changed since *since_commit* that match *extensions*."""
         output = await self._run(
-            "git", "-C", target_dir, "diff", "--name-only",
-            since_commit, "HEAD",
+            "git",
+            "-C",
+            target_dir,
+            "diff",
+            "--name-only",
+            since_commit,
+            "HEAD",
         )
         ext_set = {e.lstrip(".") for e in extensions}
         changed: list[str] = []

@@ -5,11 +5,10 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
 from app.application.knowledge_service import KnowledgeService
-from app.domain.exceptions import DomainError
 
 from .dependencies import get_knowledge_service
 
@@ -41,16 +40,13 @@ async def add_knowledge(
     request: CreateKnowledgeRequest,
     service: KnowledgeService = Depends(get_knowledge_service),
 ):
-    try:
-        doc = await service.add_knowledge(
-            vault_id=request.vault_id,
-            title=request.title,
-            content=request.content,
-            metadata=request.metadata,
-        )
-        return {"id": str(doc.id), "title": doc.title, "vault_id": str(doc.vault_id)}
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    doc = await service.add_knowledge(
+        vault_id=request.vault_id,
+        title=request.title,
+        content=request.content,
+        metadata=request.metadata,
+    )
+    return {"id": str(doc.id), "title": doc.title, "vault_id": str(doc.vault_id)}
 
 
 @router.put("/{document_id}")
@@ -59,16 +55,13 @@ async def update_knowledge(
     request: UpdateKnowledgeRequest,
     service: KnowledgeService = Depends(get_knowledge_service),
 ):
-    try:
-        doc = await service.update_knowledge(
-            document_id=document_id,
-            title=request.title,
-            content=request.content,
-            metadata=request.metadata,
-        )
-        return {"id": str(doc.id), "title": doc.title}
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    doc = await service.update_knowledge(
+        document_id=document_id,
+        title=request.title,
+        content=request.content,
+        metadata=request.metadata,
+    )
+    return {"id": str(doc.id), "title": doc.title}
 
 
 @router.delete("/{document_id}", status_code=204)
@@ -76,7 +69,4 @@ async def delete_knowledge(
     document_id: UUID,
     service: KnowledgeService = Depends(get_knowledge_service),
 ):
-    try:
-        await service.delete_knowledge(document_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    await service.delete_knowledge(document_id)

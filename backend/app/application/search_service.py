@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from app.cache import facets_cache, make_cache_key, search_cache
 from app.domain.protocols import DocumentRepository, EmbeddingPort, VaultRepository
 
 
@@ -26,6 +27,17 @@ class SearchService:
         vault_ids: list[UUID] | None = None,
         filters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
+        cache_key = make_cache_key(
+            "search",
+            query=query,
+            top_k=top_k,
+            vault_ids=vault_ids,
+            filters=filters,
+        )
+        cached = search_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         embedding = await self._embedder.embed_text(query)
         results = await self._doc_repo.search_by_embedding(
             embedding=embedding,
@@ -40,7 +52,7 @@ class SearchService:
                 vault = await self._vault_repo.get_by_id(doc.vault_id)
                 vault_names[doc.vault_id] = vault.name if vault else ""
 
-        return [
+        response = [
             {
                 "id": str(doc.id),
                 "vault_id": str(doc.vault_id),
@@ -58,10 +70,20 @@ class SearchService:
             for doc, score in results
         ]
 
+        search_cache.set(cache_key, response)
+        return response
+
     async def get_facets(
         self, vault_ids: list[UUID] | None = None
     ) -> dict[str, list[str]]:
-        return await self._doc_repo.get_facets(vault_ids=vault_ids)
+        cache_key = make_cache_key("facets", vault_ids=vault_ids)
+        cached = facets_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        result = await self._doc_repo.get_facets(vault_ids=vault_ids)
+        facets_cache.set(cache_key, result)
+        return result
 
     async def suggest(
         self,

@@ -8,15 +8,15 @@ from typing import Any
 
 from app.domain.entities import MetadataExtraction, Vault
 
-
 VERSION_PATTERN = re.compile(r"^\d{4}\.\d{2}$|^\d+\.\d+\.\d+$|^\d+\.\d+$")
 
 
 class FileDiscovery:
-    def resolve_latest_versions(
-        self, repo_dir: str
-    ) -> dict[str, str]:
-        """Scan product dirs, detect version subdirs, return {product: latest_version_path}."""
+    def resolve_latest_versions(self, repo_dir: str) -> dict[str, str]:
+        """Scan product dirs, detect version subdirs.
+
+        Returns {product: latest_version_path}.
+        """
         latest: dict[str, str] = {}
         repo = Path(repo_dir)
 
@@ -34,7 +34,10 @@ class FileDiscovery:
         return latest
 
     def filter_indexable_files(
-        self, files: list[str], vault: Vault, latest_versions: dict[str, str] | None = None
+        self,
+        files: list[str],
+        vault: Vault,
+        latest_versions: dict[str, str] | None = None,
     ) -> list[str]:
         """Apply vault's exclusion rules and version filtering."""
         result = []
@@ -57,9 +60,7 @@ class FileDiscovery:
             return self._extract_frontmatter(file_path)
         return {"file_path": file_path}
 
-    def _extract_path_based(
-        self, file_path: str, repo_dir: str
-    ) -> dict[str, Any]:
+    def _extract_path_based(self, file_path: str, repo_dir: str) -> dict[str, Any]:
         """Extract from path: {product}/{version}/{capability}/{platform}/{filename}."""
         rel = file_path
         if repo_dir:
@@ -85,7 +86,14 @@ class FileDiscovery:
                 meta["platform"] = parts[2]
 
         filename = Path(file_path).stem
-        for suffix in ("understand", "reference", "configure", "manage", "install", "upgrade"):
+        for suffix in (
+            "understand",
+            "reference",
+            "configure",
+            "manage",
+            "install",
+            "upgrade",
+        ):
             if filename.endswith(f"-{suffix}") or filename == suffix:
                 meta["content_type"] = suffix
                 break
@@ -102,6 +110,7 @@ class FileDiscovery:
                 end = content.find("---", 3)
                 if end != -1:
                     import yaml
+
                     fm = yaml.safe_load(content[3:end])
                     if isinstance(fm, dict):
                         meta.update(fm)

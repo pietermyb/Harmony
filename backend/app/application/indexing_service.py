@@ -17,8 +17,6 @@ from app.domain.protocols import (
     IndexingJobRepository,
     VaultRepository,
 )
-from app.domain.value_objects import Chunk
-
 from .file_discovery import FileDiscovery
 
 logger = logging.getLogger(__name__)
@@ -69,9 +67,7 @@ class IndexingService:
             job.files_total = len(indexable)
             await self._job_repo.update(job)
 
-            logger.info(
-                "Full index vault=%s files=%d", vault.name, len(indexable)
-            )
+            logger.info("Full index vault=%s files=%d", vault.name, len(indexable))
 
             await self._doc_repo.delete_by_vault(vault_id)
             job = await self._index_files(indexable, vault, cache_dir, job)
@@ -139,8 +135,8 @@ class IndexingService:
 
             latest_versions = None
             if vault.version_aware:
-                latest_versions = (
-                    self._file_discovery.resolve_latest_versions(cache_dir)
+                latest_versions = self._file_discovery.resolve_latest_versions(
+                    cache_dir
                 )
 
             indexable = self._file_discovery.filter_indexable_files(
@@ -156,9 +152,7 @@ class IndexingService:
                 len(indexable),
             )
 
-            await self._doc_repo.delete_by_file_paths(
-                vault_id, indexable
-            )
+            await self._doc_repo.delete_by_file_paths(vault_id, indexable)
 
             job = await self._index_files(indexable, vault, cache_dir, job)
 
@@ -189,14 +183,10 @@ class IndexingService:
         self, vault_id: UUID, cache_dir: str, vault: Vault
     ) -> int:
         """Remove documents whose source files no longer exist or are excluded."""
-        all_files = await self._git.list_files(
-            cache_dir, vault.file_extensions
-        )
+        all_files = await self._git.list_files(cache_dir, vault.file_extensions)
         latest_versions = None
         if vault.version_aware:
-            latest_versions = self._file_discovery.resolve_latest_versions(
-                cache_dir
-            )
+            latest_versions = self._file_discovery.resolve_latest_versions(cache_dir)
         current_paths = set(
             self._file_discovery.filter_indexable_files(
                 all_files, vault, latest_versions
@@ -216,9 +206,7 @@ class IndexingService:
             count = await self._doc_repo.delete_by_file_paths(
                 vault_id, list(stale_paths)
             )
-            logger.info(
-                "Removed %d stale documents from vault=%s", count, vault.name
-            )
+            logger.info("Removed %d stale documents from vault=%s", count, vault.name)
             return count
         return 0
 
@@ -234,18 +222,12 @@ class IndexingService:
         job = IndexingJob(vault_id=vault.id, status=IndexingStatus.RUNNING)
         return await self._job_repo.create(job)
 
-    async def _discover_files(
-        self, vault: Vault, cache_dir: str
-    ) -> list[str]:
-        all_files = await self._git.list_files(
-            cache_dir, vault.file_extensions
-        )
+    async def _discover_files(self, vault: Vault, cache_dir: str) -> list[str]:
+        all_files = await self._git.list_files(cache_dir, vault.file_extensions)
 
         latest_versions = None
         if vault.version_aware:
-            latest_versions = self._file_discovery.resolve_latest_versions(
-                cache_dir
-            )
+            latest_versions = self._file_discovery.resolve_latest_versions(cache_dir)
 
         return self._file_discovery.filter_indexable_files(
             all_files, vault, latest_versions

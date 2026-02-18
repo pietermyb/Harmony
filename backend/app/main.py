@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import UUID
 
+import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -18,14 +18,12 @@ from app.adapters.persistence.vault_repo import VaultRepositoryPG
 from app.api import api_router
 from app.config import settings
 from app.domain.entities import MetadataExtraction, SourceType, Vault
+from app.logging_config import setup_logging
+from app.middleware import RequestIDMiddleware, register_exception_handlers
 from app.workers.indexing_worker import start_indexing_task
 
-logger = logging.getLogger(__name__)
-
-logging.basicConfig(
-    level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
+setup_logging()
+logger = structlog.stdlib.get_logger(__name__)
 
 
 @asynccontextmanager
@@ -39,7 +37,9 @@ async def lifespan(app: FastAPI):
         seeded_vault_ids = await _seed_default_vaults()
 
     for vid in seeded_vault_ids:
-        logger.info("Auto-triggering indexing for newly seeded vault %s", vid)
+        logger.info(
+            "Auto-triggering indexing for newly seeded vault", vault_id=str(vid)
+        )
         asyncio.create_task(start_indexing_task(vid))
 
     yield
@@ -63,7 +63,7 @@ async def _seed_default_vaults() -> list[UUID]:
         for vdef in vault_defs:
             existing = await repo.get_by_name(vdef["name"])
             if existing:
-                logger.info("Vault '%s' already exists, skipping", vdef["name"])
+                logger.info("Vault already exists, skipping", vault=vdef["name"])
                 continue
 
             vault = Vault(
@@ -80,7 +80,7 @@ async def _seed_default_vaults() -> list[UUID]:
                 ),
             )
             created = await repo.create(vault)
-            logger.info("Seeded vault: %s", vault.name)
+            logger.info("Seeded vault", vault=vault.name)
 
             if created.source_type == SourceType.GIT and created.enabled:
                 new_vault_ids.append(created.id)
@@ -98,14 +98,17 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS.split(","),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
 
+    register_exception_handlers(app)
     app.include_router(api_router)
     setup_mcp(app)
 

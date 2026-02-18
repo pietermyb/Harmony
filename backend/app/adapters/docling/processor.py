@@ -17,9 +17,7 @@ from app.domain.value_objects import Chunk
 logger = logging.getLogger(__name__)
 
 _ADOC_ATTRIBUTE_RE = re.compile(r"^:[a-zA-Z_][\w-]*:.*$", re.MULTILINE)
-_ADOC_IFDEF_RE = re.compile(
-    r"^(?:ifdef|ifndef|ifeval|endif)::.*$", re.MULTILINE
-)
+_ADOC_IFDEF_RE = re.compile(r"^(?:ifdef|ifndef|ifeval|endif)::.*$", re.MULTILINE)
 _ADOC_INCLUDE_RE = re.compile(r"^include::(.+?)\[.*\]$", re.MULTILINE)
 
 SUPPORTED_SUFFIXES = {".adoc", ".html", ".htm", ".md", ".pdf"}
@@ -80,9 +78,7 @@ class DoclingProcessor:
         os.unlink(cleaned.name)
         return html_path
 
-    def _resolve_includes(
-        self, content: str, base_dir: str, depth: int
-    ) -> str:
+    def _resolve_includes(self, content: str, base_dir: str, depth: int) -> str:
         """Attempt to inline include:: directives up to 3 levels deep."""
         if depth > 3:
             return content
@@ -123,9 +119,12 @@ class DoclingProcessor:
             subprocess.run(
                 [
                     "asciidoctor",
-                    "-b", "html5",
-                    "-a", "skip-front-matter",
-                    "-o", tmp_path,
+                    "-b",
+                    "html5",
+                    "-a",
+                    "skip-front-matter",
+                    "-o",
+                    tmp_path,
                     adoc_path,
                 ],
                 capture_output=True,

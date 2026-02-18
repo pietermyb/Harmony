@@ -481,6 +481,8 @@ Vaults (registered at runtime):
 - [x] **5.1.1** Initialise Vite + React + TypeScript project in `frontend/`
 - [x] **5.1.2** Install and configure TailwindCSS v4
 - [x] **5.1.2.1** Create a modern dark theme for the frontend using TailwindCSS 4.
+- [x] **5.1.2.2** Create a modern light theme for the frontend using TailwindCSS 4.
+- [x] **5.1.2.3** allow for theme switching between light and dark.
 - [x] **5.1.3** Create `frontend/src/api/client.ts` — Axios/fetch wrapper for backend API
 - [x] **5.1.4** Create `frontend/src/api/types.ts` — TypeScript interfaces matching backend Pydantic models (**including `Vault` type**)
 - [x] **5.1.5** Set up React Router with routes: `/` (search), **`/vaults`** (vault management), `/documents`, `/knowledge`, `/indexing`, **`/memory`** (Phase 7)
@@ -555,7 +557,7 @@ Vaults (registered at runtime):
 
 ### Story 6.1: End-to-End Integration Testing
 
-- [ ] **6.1.1** Write a docker-compose based integration test:
+- [x] **6.1.1** Write a docker-compose based integration test:
   - Start all services
   - Verify default vault (Backbase.io) is seeded
   - **Register a second test vault** via the API
@@ -563,20 +565,20 @@ Vaults (registered at runtime):
   - Wait for completion
   - Run a **cross-vault search** query and verify results from both vaults
   - Run a **single-vault search** and verify results are scoped correctly
-- [ ] **6.1.2** Add `scripts/test-e2e.sh` for running the integration test
-- [ ] **6.1.3** Test with Podman Compose and verify compatibility
+- [x] **6.1.2** Add `scripts/test-e2e.sh` for running the integration test
+- [x] **6.1.3** Test with Podman Compose and verify compatibility
 
 ### Story 6.2: Error Handling & Logging
 
-- [ ] **6.2.1** Add structured logging (JSON) with `structlog` or `python-json-logger` across all backend services
-- [ ] **6.2.2** Add global exception handler in FastAPI returning consistent error responses
-- [ ] **6.2.3** Add request ID middleware for tracing
-- [ ] **6.2.4** Add frontend error boundary component
+- [x] **6.2.1** Add structured logging (JSON) with `structlog` or `python-json-logger` across all backend services
+- [x] **6.2.2** Add global exception handler in FastAPI returning consistent error responses
+- [x] **6.2.3** Add request ID middleware for tracing
+- [x] **6.2.4** Add frontend error boundary component
 
 ### Story 6.3: Configuration & Documentation
 
-- [ ] **6.3.1** Finalise `.env.example` with all platform-level variables documented inline (vault-specific config is in the DB / `seed_vaults.json`)
-- [ ] **6.3.2** Create `README.md`:
+- [x] **6.3.1** Finalise `.env.example` with all platform-level variables documented inline (vault-specific config is in the DB / `seed_vaults.json`)
+- [x] **6.3.2** Create `README.md`:
   - Quick start (3 commands)
   - Architecture diagram (multi-vault)
   - **How to add a new vault** (API example + UI walkthrough)
@@ -584,16 +586,29 @@ Vaults (registered at runtime):
   - `seed_vaults.json` format reference
   - MCP client configuration
   - API endpoints summary
-- [ ] **6.3.3** Add `scripts/reset-db.sh` — drop and recreate database
-- [ ] **6.3.4** Add `scripts/reindex.sh` — trigger reindex via API (**accepts optional vault name argument**)
+- [x] **6.3.3** Add `scripts/reset-db.sh` — drop and recreate database
+- [x] **6.3.4** Add `scripts/reindex.sh` — trigger reindex via API (**accepts optional vault name argument**)
 
 ### Story 6.4: Performance Optimisation
 
-- [ ] **6.4.1** Add pgVector HNSW index on `embedding` column for faster similarity search
-- [ ] **6.4.2** Add database connection pooling configuration
-- [ ] **6.4.3** Add batch embedding (process up to 2048 texts per OpenAI API call, chunked internally)
-- [ ] **6.4.4** Add API response caching for frequently searched queries (TTL-based)
-- [ ] **6.4.5** Frontend: add search result caching and optimistic UI updates
+- [x] **6.4.1** Add pgVector HNSW index on `embedding` column for faster similarity search
+- [x] **6.4.2** Add database connection pooling configuration
+- [x] **6.4.3** Add batch embedding (process up to 2048 texts per OpenAI API call, chunked internally)
+- [x] **6.4.4** Add API response caching for frequently searched queries (TTL-based)
+- [x] **6.4.5** Frontend: add search result caching and optimistic UI updates
+
+### Story 6.5: Makefile for Testing, Building & Running
+
+- [x] **6.5.1** Create a top-level `Makefile` with self-documenting `make help` target
+- [x] **6.5.2** Add Docker Compose targets: `build`, `up`, `up-build`, `down`, `restart`, `logs`, `logs-backend`, `logs-db`, `status`
+- [x] **6.5.3** Add local dev targets using `backend/.venv`: `db` (start only DB container), `backend` (run FastAPI with `--reload`), `frontend` (Vite dev server), `dev` (backend + frontend in parallel)
+- [x] **6.5.4** Add testing targets: `test` (all), `test-unit` (backend pytest via venv), `test-e2e` (against running stack), `test-e2e-full` (start stack, test, stop)
+- [x] **6.5.5** Add linting targets using `backend/.venv` for Python tools:
+  - `lint` (all), `lint-backend` (`black --check` + `flake8`), `lint-frontend` (ESLint with `typescript-eslint` + `react-hooks` + `react-refresh`)
+  - `format` (all), `format-backend` (`black`), `format-frontend` (`eslint --fix`)
+  - Add `black` and `flake8` to `requirements.txt`; add `.flake8` config (line-length 88, aligned with black)
+  - Add ESLint flat config (`eslint.config.js`) with TypeScript, React hooks, and React refresh rules to frontend
+- [x] **6.5.6** Add utility targets: `install`, `install-backend`, `install-frontend`, `reset-db`, `reindex`, `reindex-vault VAULT=name`, `clean`, `shell-backend`, `shell-db`
 
 ---
 

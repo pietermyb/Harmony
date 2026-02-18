@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { useTheme } from "./ThemeProvider";
 
 const navItems = [
   { to: "/", label: "Search", icon: "M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" },
@@ -14,6 +15,42 @@ function NavIcon({ d }: { d: string }) {
     <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" d={d} />
     </svg>
+  );
+}
+
+const sunPath = "M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z";
+const moonPath = "M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z";
+const monitorPath = "M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25A2.25 2.25 0 015.25 3h13.5A2.25 2.25 0 0121 5.25z";
+
+type ThemeOption = "light" | "system" | "dark";
+const themeOptions: { value: ThemeOption; icon: string; label: string }[] = [
+  { value: "light", icon: sunPath, label: "Light" },
+  { value: "system", icon: monitorPath, label: "System" },
+  { value: "dark", icon: moonPath, label: "Dark" },
+];
+
+function ThemeSwitcher() {
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <div className="flex items-center bg-surface-tertiary rounded-lg p-0.5">
+      {themeOptions.map((opt) => (
+        <button
+          key={opt.value}
+          onClick={() => setTheme(opt.value)}
+          title={opt.label}
+          className={`flex-1 flex items-center justify-center p-1.5 rounded-md transition-colors ${
+            theme === opt.value
+              ? "bg-accent text-white shadow-sm"
+              : "text-text-muted hover:text-text-secondary"
+          }`}
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d={opt.icon} />
+          </svg>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -44,7 +81,7 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="px-3 pb-2">
+        <div className="px-3 pb-2 space-y-2">
           <NavLink
             to="/settings"
             className={({ isActive }) =>
@@ -61,6 +98,7 @@ export default function Layout() {
             </svg>
             Settings
           </NavLink>
+          <ThemeSwitcher />
         </div>
         <div className="px-5 py-4 border-t border-border-primary text-xs text-text-muted">
           v0.1.0

@@ -5,12 +5,11 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.application.document_service import DocumentService
 from app.domain.entities import Document
-from app.domain.exceptions import DomainError
 
 from .dependencies import get_document_service
 
@@ -60,9 +59,7 @@ async def list_documents(
     vault_id: UUID | None = None,
     service: DocumentService = Depends(get_document_service),
 ):
-    docs = await service.list_documents(
-        offset=offset, limit=limit, vault_id=vault_id
-    )
+    docs = await service.list_documents(offset=offset, limit=limit, vault_id=vault_id)
     return [_doc_to_response(d) for d in docs]
 
 
@@ -79,11 +76,8 @@ async def get_document(
     document_id: UUID,
     service: DocumentService = Depends(get_document_service),
 ):
-    try:
-        doc = await service.get_document(document_id)
-        return _doc_to_response(doc)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    doc = await service.get_document(document_id)
+    return _doc_to_response(doc)
 
 
 @router.delete("/{document_id}", status_code=204)
@@ -91,7 +85,4 @@ async def delete_document(
     document_id: UUID,
     service: DocumentService = Depends(get_document_service),
 ):
-    try:
-        await service.delete_document(document_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    await service.delete_document(document_id)

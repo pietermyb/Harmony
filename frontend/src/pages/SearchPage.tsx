@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
-import type { SearchResult, Vault } from "../api/types";
+import type { SearchResult, SearchResponse, Vault } from "../api/types";
 import FilterPanel from "../components/FilterPanel";
 import SearchResultCard from "../components/SearchResultCard";
 import { useDebounce } from "../hooks/useDebounce";
+import { useSearchCache } from "../hooks/useSearchCache";
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
@@ -15,6 +16,7 @@ export default function SearchPage() {
   const [selectedVaultIds, setSelectedVaultIds] = useState<string[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const resultRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const { get: getCached, set: setCached } = useSearchCache<SearchResponse>();
 
   const debouncedQuery = useDebounce(query, 300);
 
@@ -27,18 +29,26 @@ export default function SearchPage() {
       setResults([]);
       return;
     }
+
+    const vaultIds = selectedVaultIds.length > 0 ? selectedVaultIds : undefined;
+    const activeFilters = Object.fromEntries(
+      Object.entries(filters).filter(([, v]) => v.length > 0),
+    );
+    const filtersArg =
+      Object.keys(activeFilters).length > 0 ? activeFilters : undefined;
+
+    const cacheKey = JSON.stringify({ q: debouncedQuery, topK, vaultIds, filters: filtersArg });
+    const cached = getCached(cacheKey);
+    if (cached) {
+      setResults(cached.results);
+      setSelectedIndex(-1);
+      return;
+    }
+
     setLoading(true);
     try {
-      const vaultIds = selectedVaultIds.length > 0 ? selectedVaultIds : undefined;
-      const activeFilters = Object.fromEntries(
-        Object.entries(filters).filter(([, v]) => v.length > 0),
-      );
-      const response = await api.search(
-        debouncedQuery,
-        topK,
-        vaultIds,
-        Object.keys(activeFilters).length > 0 ? activeFilters : undefined,
-      );
+      const response = await api.search(debouncedQuery, topK, vaultIds, filtersArg);
+      setCached(cacheKey, response);
       setResults(response.results);
       setSelectedIndex(-1);
     } catch {
@@ -46,7 +56,7 @@ export default function SearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedQuery, topK, selectedVaultIds, filters]);
+  }, [debouncedQuery, topK, selectedVaultIds, filters, getCached, setCached]);
 
   useEffect(() => {
     doSearch();

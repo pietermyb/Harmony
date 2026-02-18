@@ -21,9 +21,7 @@ class EmbeddingVector:
 
     def __post_init__(self) -> None:
         if len(self.values) != self.dim:
-            raise ValueError(
-                f"Expected {self.dim}-dim vector, got {len(self.values)}"
-            )
+            raise ValueError(f"Expected {self.dim}-dim vector, got {len(self.values)}")
 
 
 @dataclass(frozen=True)

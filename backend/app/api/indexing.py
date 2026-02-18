@@ -25,9 +25,7 @@ async def indexing_status(
             "status": j.status.value,
             "commit_sha": j.commit_sha,
             "started_at": j.started_at.isoformat() if j.started_at else None,
-            "completed_at": (
-                j.completed_at.isoformat() if j.completed_at else None
-            ),
+            "completed_at": (j.completed_at.isoformat() if j.completed_at else None),
             "documents_processed": j.documents_processed,
             "files_total": j.files_total,
             "error_message": j.error_message,
@@ -43,9 +41,7 @@ async def list_jobs(
     limit: int = 20,
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
 ):
-    jobs = await job_repo.list_jobs(
-        vault_id=vault_id, offset=offset, limit=limit
-    )
+    jobs = await job_repo.list_jobs(vault_id=vault_id, offset=offset, limit=limit)
     return [
         {
             "id": str(j.id),
@@ -53,9 +49,7 @@ async def list_jobs(
             "status": j.status.value,
             "commit_sha": j.commit_sha,
             "started_at": j.started_at.isoformat() if j.started_at else None,
-            "completed_at": (
-                j.completed_at.isoformat() if j.completed_at else None
-            ),
+            "completed_at": (j.completed_at.isoformat() if j.completed_at else None),
             "documents_processed": j.documents_processed,
             "files_total": j.files_total,
             "error_message": j.error_message,

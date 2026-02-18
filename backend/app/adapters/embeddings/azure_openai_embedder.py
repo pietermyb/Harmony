@@ -17,9 +17,7 @@ logger = logging.getLogger(__name__)
 BATCH_CHUNK_SIZE = 2048
 
 _RETRY_DECORATOR = retry(
-    retry=retry_if_exception_type(
-        (openai.RateLimitError, openai.APIConnectionError)
-    ),
+    retry=retry_if_exception_type((openai.RateLimitError, openai.APIConnectionError)),
     wait=wait_exponential(multiplier=1, min=1, max=60),
     stop=stop_after_attempt(5),
     reraise=True,

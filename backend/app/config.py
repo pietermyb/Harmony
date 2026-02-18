@@ -8,9 +8,7 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
-    DATABASE_URL: str = (
-        "postgresql+asyncpg://vault:vault@db:5432/knowledgevault"
-    )
+    DATABASE_URL: str = "postgresql+asyncpg://vault:vault@db:5432/knowledgevault"
     AZURE_OPENAI_ENDPOINT: str = ""
     AZURE_OPENAI_API_KEY: str = ""
     AZURE_OPENAI_API_VERSION: str = "2023-05-15"

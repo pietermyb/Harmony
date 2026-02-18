@@ -30,9 +30,7 @@ class IndexingJobRepositoryPG:
         model = result.scalar_one_or_none()
         return _to_entity(model) if model else None
 
-    async def get_latest_by_vault(
-        self, vault_id: UUID
-    ) -> IndexingJob | None:
+    async def get_latest_by_vault(self, vault_id: UUID) -> IndexingJob | None:
         result = await self._session.execute(
             select(IndexingJobModel)
             .where(IndexingJobModel.vault_id == vault_id)
@@ -48,9 +46,7 @@ class IndexingJobRepositoryPG:
         offset: int = 0,
         limit: int = 20,
     ) -> list[IndexingJob]:
-        stmt = select(IndexingJobModel).order_by(
-            IndexingJobModel.started_at.desc()
-        )
+        stmt = select(IndexingJobModel).order_by(IndexingJobModel.started_at.desc())
         if vault_id:
             stmt = stmt.where(IndexingJobModel.vault_id == vault_id)
         stmt = stmt.offset(offset).limit(limit)
@@ -71,7 +67,7 @@ class IndexingJobRepositoryPG:
             )
         )
         await self._session.flush()
-        return (await self.get_by_id(job.id))  # type: ignore[return-value]
+        return await self.get_by_id(job.id)  # type: ignore[return-value]
 
 
 def _to_model(job: IndexingJob) -> IndexingJobModel:

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* ── Dark theme (default) ─────────────────────────────── */
 @theme {
   --color-surface-primary: #0f1117;
   --color-surface-secondary: #161923;
@@ -23,8 +24,38 @@
   --color-info-muted: rgba(59, 130, 246, 0.15);
 }
 
+/* ── Light theme overrides ────────────────────────────── */
+html.light {
+  color-scheme: light;
+
+  --color-surface-primary: #ffffff;
+  --color-surface-secondary: #f8f9fb;
+  --color-surface-tertiary: #f1f3f6;
+  --color-surface-hover: #e8ebf0;
+  --color-border-primary: #e2e5ea;
+  --color-border-secondary: #d0d4db;
+  --color-text-primary: #111827;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #9ca3af;
+  --color-accent: #4f46e5;
+  --color-accent-hover: #6366f1;
+  --color-accent-muted: rgba(79, 70, 229, 0.08);
+  --color-success: #16a34a;
+  --color-success-muted: rgba(22, 163, 74, 0.08);
+  --color-warning: #d97706;
+  --color-warning-muted: rgba(217, 119, 6, 0.08);
+  --color-danger: #dc2626;
+  --color-danger-muted: rgba(220, 38, 38, 0.08);
+  --color-info: #2563eb;
+  --color-info-muted: rgba(37, 99, 235, 0.08);
+}
+
 html {
   color-scheme: dark;
+}
+
+html.light {
+  color-scheme: light;
 }
 
 body {

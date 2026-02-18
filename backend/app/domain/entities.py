@@ -13,7 +13,6 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-
 class SourceType(str, enum.Enum):
     GIT = "git"
     LOCAL = "local"

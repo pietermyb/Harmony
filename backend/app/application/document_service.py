@@ -34,7 +34,5 @@ class DocumentService:
         await self.get_document(document_id)
         await self._doc_repo.delete(document_id)
 
-    async def get_stats(
-        self, vault_id: UUID | None = None
-    ) -> dict[str, Any]:
+    async def get_stats(self, vault_id: UUID | None = None) -> dict[str, Any]:
         return await self._doc_repo.get_stats(vault_id=vault_id)

@@ -170,9 +170,7 @@ async def list_vaults(
                 "source_type": v.source_type.value,
                 "enabled": v.enabled,
                 "document_count": doc_count,
-                "last_index_status": (
-                    latest_job.status.value if latest_job else None
-                ),
+                "last_index_status": (latest_job.status.value if latest_job else None),
                 "last_index_time": (
                     latest_job.completed_at.isoformat()
                     if latest_job and latest_job.completed_at
@@ -249,9 +247,7 @@ async def get_indexing_status(
             "vault_name": v.name,
             "vault_id": str(v.id),
             "indexing_in_progress": is_vault_indexing(v.id),
-            "status": (
-                latest_job.status.value if latest_job else "never_indexed"
-            ),
+            "status": (latest_job.status.value if latest_job else "never_indexed"),
         }
         if latest_job:
             info.update(
