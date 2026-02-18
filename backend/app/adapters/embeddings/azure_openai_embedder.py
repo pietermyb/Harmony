@@ -14,7 +14,7 @@ from tenacity import (
 
 logger = logging.getLogger(__name__)
 
-BATCH_CHUNK_SIZE = 2048
+BATCH_CHUNK_SIZE = 50  # Reduced for better memory management
 
 _RETRY_DECORATOR = retry(
     retry=retry_if_exception_type((openai.RateLimitError, openai.APIConnectionError)),

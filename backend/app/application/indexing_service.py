@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,7 +22,7 @@ from .file_discovery import FileDiscovery
 
 logger = logging.getLogger(__name__)
 
-BATCH_SIZE = 100
+BATCH_SIZE = 20  # Reduced for better memory management
 
 
 class IndexingService:
@@ -51,12 +52,15 @@ class IndexingService:
     # Full index
     # ------------------------------------------------------------------
 
-    async def run_full_index(self, vault_id: UUID) -> IndexingJob:
+    async def run_full_index(self, vault_id: UUID, resume: bool = False) -> IndexingJob:
         vault = await self._vault_repo.get_by_id(vault_id)
         if not vault:
             raise VaultNotFound(str(vault_id))
 
-        job = await self._create_job(vault)
+        if resume:
+            job = await self._resume_or_create_job(vault)
+        else:
+            job = await self._create_job(vault)
         
         # Commit immediately so job is visible in UI
         if self._session:
@@ -94,7 +98,20 @@ class IndexingService:
 
             logger.info("Full index vault=%s files=%d", vault.name, len(indexable))
 
-            await self._doc_repo.delete_by_vault(vault_id)
+            # If resuming, skip already-indexed files
+            if resume:
+                already_indexed = await self._doc_repo.get_indexed_file_paths(vault_id)
+                indexable = [f for f in indexable if f not in already_indexed]
+                logger.info(
+                    "Resuming indexing vault=%s already=%d remaining=%d",
+                    vault.name,
+                    len(already_indexed),
+                    len(indexable),
+                )
+            else:
+                # Fresh start - delete all existing documents
+                await self._doc_repo.delete_by_vault(vault_id)
+            
             job = await self._index_files(indexable, vault, cache_dir, job)
 
             job.status = IndexingStatus.COMPLETED
@@ -281,6 +298,20 @@ class IndexingService:
         job = IndexingJob(vault_id=vault.id, status=IndexingStatus.RUNNING)
         return await self._job_repo.create(job)
 
+    async def _resume_or_create_job(self, vault: Vault) -> IndexingJob:
+        """Resume existing running job or create a new one."""
+        latest_job = await self._job_repo.get_latest_by_vault(vault.id)
+        if latest_job and latest_job.status == IndexingStatus.RUNNING:
+            logger.info(
+                "Resuming existing job vault=%s docs_processed=%d",
+                vault.name,
+                latest_job.documents_processed,
+            )
+            return latest_job
+
+        job = IndexingJob(vault_id=vault.id, status=IndexingStatus.RUNNING)
+        return await self._job_repo.create(job)
+
     async def _discover_files(self, vault: Vault, cache_dir: str) -> list[str]:
         all_files = await self._git.list_files(cache_dir, vault.file_extensions)
 
@@ -310,43 +341,54 @@ class IndexingService:
                 await self._job_repo.update(job)
                 
                 metadata = self._file_discovery.extract_metadata(
-                    file_path, vault.metadata_extraction, cache_dir
+                    file_path, vault.metadata_extraction, cache_dir, vault.docs_base_url
                 )
                 chunks = self._processor.process_file(file_path)
                 if not chunks:
                     continue
 
-                texts = [c.text for c in chunks]
-                embeddings = await self._embedder.embed_batch(texts)
+                # Process chunks in smaller groups to reduce memory usage
+                MAX_CHUNKS_PER_FILE = 50
+                for chunk_group_start in range(0, len(chunks), MAX_CHUNKS_PER_FILE):
+                    chunk_group = chunks[chunk_group_start:chunk_group_start + MAX_CHUNKS_PER_FILE]
+                    texts = [c.text for c in chunk_group]
+                    embeddings = await self._embedder.embed_batch(texts)
 
-                for chunk, emb in zip(chunks, embeddings):
-                    doc = Document(
-                        vault_id=vault.id,
-                        file_path=file_path,
-                        title=chunk.heading or Path(file_path).stem,
-                        content=chunk.text,
-                        chunk_index=chunk.index,
-                        source_repo=vault.repo_url or "",
-                        metadata=metadata,
-                        embedding=emb,
-                        product=metadata.get("product", ""),
-                        version=metadata.get("version", ""),
-                        capability=metadata.get("capability", ""),
-                        platform=metadata.get("platform", ""),
-                        content_type=metadata.get("content_type", ""),
-                    )
-                    batch.append(doc)
+                    for chunk, emb in zip(chunk_group, embeddings):
+                        doc = Document(
+                            vault_id=vault.id,
+                            file_path=file_path,
+                            title=chunk.heading or Path(file_path).stem,
+                            content=chunk.text,
+                            chunk_index=chunk.index,
+                            source_repo=vault.repo_url or "",
+                            metadata=metadata,
+                            embedding=emb,
+                            product=metadata.get("product", ""),
+                            version=metadata.get("version", ""),
+                            capability=metadata.get("capability", ""),
+                            platform=metadata.get("platform", ""),
+                            content_type=metadata.get("content_type", ""),
+                        )
+                        batch.append(doc)
 
-                if len(batch) >= BATCH_SIZE:
-                    await self._doc_repo.save_batch(batch)
-                    job.documents_processed += len(batch)
-                    await self._job_repo.update(job)
-                    # Commit periodically so UI sees progress
-                    if self._session:
-                        await self._session.commit()
-                    batch = []
+                    if len(batch) >= BATCH_SIZE:
+                        await self._doc_repo.save_batch(batch)
+                        job.documents_processed += len(batch)
+                        await self._job_repo.update(job)
+                        # Commit periodically so UI sees progress
+                        if self._session:
+                            await self._session.commit()
+                        batch.clear()  # Clear list explicitly
+                        gc.collect()  # Force garbage collection to free memory
+                    
+                    # Clear chunk group data to free memory
+                    del texts, embeddings
 
                 files_ok += 1
+                
+                # Clear processed file data to free memory
+                del chunks
 
             except Exception:
                 files_err += 1

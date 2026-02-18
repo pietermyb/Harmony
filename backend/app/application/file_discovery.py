@@ -51,16 +51,25 @@ class FileDiscovery:
         return result
 
     def extract_metadata(
-        self, file_path: str, strategy: MetadataExtraction, repo_dir: str = ""
+        self,
+        file_path: str,
+        strategy: MetadataExtraction,
+        repo_dir: str = "",
+        docs_base_url: str | None = None,
     ) -> dict[str, Any]:
         """Parse structured metadata per vault's extraction strategy."""
         if strategy == MetadataExtraction.PATH_BASED:
-            return self._extract_path_based(file_path, repo_dir)
+            return self._extract_path_based(file_path, repo_dir, docs_base_url)
         elif strategy == MetadataExtraction.FRONTMATTER:
             return self._extract_frontmatter(file_path)
         return {"file_path": file_path}
 
-    def _extract_path_based(self, file_path: str, repo_dir: str) -> dict[str, Any]:
+    def _extract_path_based(
+        self,
+        file_path: str,
+        repo_dir: str,
+        docs_base_url: str | None = None,
+    ) -> dict[str, Any]:
         """Extract from path: {product}/{version}/{capability}/{platform}/{filename}."""
         rel = file_path
         if repo_dir:
@@ -97,6 +106,10 @@ class FileDiscovery:
             if filename.endswith(f"-{suffix}") or filename == suffix:
                 meta["content_type"] = suffix
                 break
+
+        if docs_base_url and rel != file_path:
+            rel_no_ext = str(Path(rel).with_suffix(""))
+            meta["docs_url"] = f"{docs_base_url.rstrip('/')}/{rel_no_ext}"
 
         return meta
 

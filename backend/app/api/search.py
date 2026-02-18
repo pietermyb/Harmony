@@ -86,12 +86,28 @@ async def search(
                 "Memory context retrieval failed", user_id=request.user_id
             )
 
-    results = await service.search(
-        query=request.query,
-        top_k=request.top_k,
-        vault_ids=request.vault_ids,
-        filters=request.filters,
-    )
+    try:
+        results = await service.search(
+            query=request.query,
+            top_k=request.top_k,
+            vault_ids=request.vault_ids,
+            filters=request.filters,
+        )
+    except Exception as e:
+        logger.error(
+            "Search failed",
+            error=str(e),
+            query=request.query,
+            exc_info=True
+        )
+        # Check if it's an Azure OpenAI configuration issue
+        if "azure_endpoint" in str(e).lower() or "api_key" in str(e).lower():
+            from fastapi import HTTPException
+            raise HTTPException(
+                status_code=503,
+                detail="Search service not configured. Please set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY in environment variables."
+            )
+        raise
 
     # Record interaction for memory if user_id provided and results found
     if request.user_id and results:

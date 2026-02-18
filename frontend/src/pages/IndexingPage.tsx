@@ -41,6 +41,26 @@ export default function IndexingPage() {
     }
   };
 
+  const handleCancelJob = async (jobId: string) => {
+    try {
+      await api.cancelIndexingJob(jobId);
+      toast("Job cancelled", "success");
+      loadJobs();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to cancel job", "error");
+    }
+  };
+
+  const handleResumeJob = async (vaultId: string) => {
+    try {
+      await api.resumeIndexing(vaultId);
+      toast("Indexing resumed", "success");
+      loadJobs();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to resume indexing", "error");
+    }
+  };
+
   const statusColors: Record<string, string> = {
     pending: "bg-warning-muted text-warning",
     running: "bg-info-muted text-info",
@@ -153,6 +173,7 @@ export default function IndexingPage() {
               <th className="text-left px-4 py-3 font-medium text-text-muted">Started</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Progress</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Commit</th>
+              <th className="text-left px-4 py-3 font-medium text-text-muted">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-primary">
@@ -199,10 +220,37 @@ export default function IndexingPage() {
                         </span>
                       </div>
                     )}
+                    {job.error_message && (
+                      <div className="text-xs text-danger" title={job.error_message}>
+                        {job.error_message}
+                      </div>
+                    )}
                   </div>
                 </td>
                 <td className="px-4 py-3 text-text-muted font-mono text-xs">
                   {job.commit_sha ? job.commit_sha.slice(0, 7) : "-"}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    {job.status === "running" && (
+                      <button
+                        onClick={() => handleCancelJob(job.id)}
+                        className="text-xs text-danger hover:text-danger-hover font-medium transition-colors"
+                        title="Cancel job"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    {(job.status === "failed" || (job.status === "running" && job.documents_processed === 0 && job.files_total > 0)) && (
+                      <button
+                        onClick={() => handleResumeJob(job.vault_id)}
+                        className="text-xs text-accent hover:text-accent-hover font-medium transition-colors"
+                        title="Resume/retry indexing"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

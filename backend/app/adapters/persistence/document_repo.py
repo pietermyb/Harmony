@@ -93,6 +93,16 @@ class DocumentRepositoryPG:
         await self._session.flush()
         return result.rowcount  # type: ignore[return-value]
 
+    async def get_indexed_file_paths(self, vault_id: UUID) -> set[str]:
+        """Get distinct file paths that have been indexed for a vault."""
+        stmt = (
+            select(DocumentModel.file_path)
+            .where(DocumentModel.vault_id == vault_id)
+            .distinct()
+        )
+        result = await self._session.execute(stmt)
+        return {row[0] for row in result.all()}
+
     async def delete_by_file_paths(self, vault_id: UUID, file_paths: list[str]) -> int:
         result = await self._session.execute(
             delete(DocumentModel).where(
@@ -270,7 +280,7 @@ def _to_entity(model: DocumentModel) -> Document:
         capability=model.capability,
         platform=model.platform,
         content_type=model.content_type,
-        embedding=list(model.embedding) if model.embedding else [],
+        embedding=list(model.embedding) if model.embedding is not None else [],
         created_at=model.created_at,
         updated_at=model.updated_at,
     )

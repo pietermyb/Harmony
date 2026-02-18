@@ -28,6 +28,7 @@ class CreateVaultRequest(BaseModel):
     exclude_patterns: list[str] = Field(default_factory=list)
     version_aware: bool = False
     metadata_extraction: str = "none"
+    docs_base_url: str | None = None
 
     @model_validator(mode="after")
     def _validate_repo_url(self) -> "CreateVaultRequest":
@@ -46,6 +47,7 @@ class UpdateVaultRequest(BaseModel):
     version_aware: bool | None = None
     metadata_extraction: str | None = None
     enabled: bool | None = None
+    docs_base_url: str | None = None
 
 
 class VaultResponse(BaseModel):
@@ -60,6 +62,7 @@ class VaultResponse(BaseModel):
     version_aware: bool
     metadata_extraction: str
     enabled: bool
+    docs_base_url: str | None
     created_at: str
     updated_at: str
 
@@ -82,6 +85,7 @@ def _vault_to_response(vault: Vault) -> VaultResponse:
         version_aware=vault.version_aware,
         metadata_extraction=vault.metadata_extraction.value,
         enabled=vault.enabled,
+        docs_base_url=vault.docs_base_url,
         created_at=vault.created_at.isoformat(),
         updated_at=vault.updated_at.isoformat(),
     )
@@ -111,6 +115,7 @@ async def create_vault(
         exclude_patterns=request.exclude_patterns,
         version_aware=request.version_aware,
         metadata_extraction=MetadataExtraction(request.metadata_extraction),
+        docs_base_url=request.docs_base_url,
     )
     created = await service.register_vault(vault)
     return _vault_to_response(created)
@@ -189,6 +194,7 @@ async def delete_vault(
 @router.post("/{vault_id}/index", status_code=202)
 async def trigger_indexing(
     vault_id: UUID,
+    resume: bool = False,
     service: VaultService = Depends(get_vault_service),
 ):
     vault = await service.get_vault(vault_id)
@@ -199,5 +205,27 @@ async def trigger_indexing(
             detail=f"Indexing already in progress for vault: {vault.name}",
         )
 
-    asyncio.create_task(start_indexing_task(vault_id))
-    return {"message": "Indexing started", "vault_id": str(vault_id)}
+    asyncio.create_task(start_indexing_task(vault_id, resume=resume))
+    return {
+        "message": "Indexing started" if not resume else "Indexing resumed",
+        "vault_id": str(vault_id),
+        "resume": resume,
+    }
+
+
+@router.post("/{vault_id}/index/resume", status_code=202)
+async def resume_indexing(
+    vault_id: UUID,
+    service: VaultService = Depends(get_vault_service),
+):
+    """Resume a stuck indexing job for this vault."""
+    vault = await service.get_vault(vault_id)
+
+    # Allow resuming even if is_vault_indexing returns True,
+    # since that's the stuck state we're trying to recover from
+    
+    asyncio.create_task(start_indexing_task(vault_id, resume=True))
+    return {
+        "message": "Indexing resumed",
+        "vault_id": str(vault_id),
+    }

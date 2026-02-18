@@ -44,6 +44,7 @@ class VaultModel(Base):
     version_aware: Mapped[bool] = mapped_column(Boolean, default=False)
     metadata_extraction: Mapped[str] = mapped_column(String(50), default="none")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    docs_base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow

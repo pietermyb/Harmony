@@ -28,120 +28,132 @@ async def get_relationships(
     - Edges: Relationships between them
     """
     
-    # Get documents with metadata
-    docs = await doc_repo.list_documents(
-        vault_id=vault_id,
-        offset=0,
-        limit=limit
-    )
-    
-    nodes = []
-    edges = []
-    node_ids = set()
-    
-    # Build product-capability-platform hierarchy
-    if relationship_type in ["all", "product", "capability", "platform"]:
-        products = {}
-        capabilities = {}
-        platforms = {}
+    try:
+        # Get documents with metadata
+        docs = await doc_repo.list_documents(
+            vault_id=vault_id,
+            offset=0,
+            limit=limit
+        )
         
-        for doc in docs:
-            # Track products
-            if doc.product:
-                if doc.product not in products:
-                    products[doc.product] = {
-                        "id": f"product:{doc.product}",
-                        "label": doc.product,
-                        "type": "product",
-                        "count": 0
-                    }
-                products[doc.product]["count"] += 1
-                
-                # Track capabilities within products
-                if doc.capability:
-                    cap_id = f"capability:{doc.product}:{doc.capability}"
-                    if cap_id not in capabilities:
-                        capabilities[cap_id] = {
-                            "id": cap_id,
-                            "label": doc.capability,
-                            "type": "capability",
-                            "product": doc.product,
-                            "count": 0
-                        }
-                    capabilities[cap_id]["count"] += 1
-                    
-                    # Create edge from product to capability
-                    edge_id = f"{products[doc.product]['id']}->{cap_id}"
-                    if edge_id not in node_ids:
-                        edges.append({
-                            "from": products[doc.product]["id"],
-                            "to": cap_id,
-                            "type": "has_capability"
-                        })
-                        node_ids.add(edge_id)
-                
-                # Track platforms
-                if doc.platform:
-                    plat_id = f"platform:{doc.platform}"
-                    if plat_id not in platforms:
-                        platforms[plat_id] = {
-                            "id": plat_id,
-                            "label": doc.platform,
-                            "type": "platform",
-                            "count": 0
-                        }
-                    platforms[plat_id]["count"] += 1
-                    
-                    # Create edge from product to platform
-                    edge_id = f"{products[doc.product]['id']}->{plat_id}"
-                    if edge_id not in node_ids:
-                        edges.append({
-                            "from": products[doc.product]["id"],
-                            "to": plat_id,
-                            "type": "supports_platform"
-                        })
-                        node_ids.add(edge_id)
+        nodes = []
+        edges = []
+        node_ids = set()
         
-        # Add all nodes
-        nodes.extend(products.values())
-        nodes.extend(capabilities.values())
-        nodes.extend(platforms.values())
-    
-    # Build file hierarchy relationships
-    if relationship_type == "files":
-        file_hierarchy = {}
-        
-        for doc in docs[:100]:  # Limit for file view
-            parts = doc.file_path.split("/")
+        # Build product-capability-platform hierarchy
+        if relationship_type in ["all", "product", "capability", "platform"]:
+            products = {}
+            capabilities = {}
+            platforms = {}
             
-            # Create hierarchy nodes
-            for i in range(len(parts)):
-                path = "/".join(parts[:i+1])
-                if path not in file_hierarchy:
-                    file_hierarchy[path] = {
-                        "id": f"file:{path}",
-                        "label": parts[i],
-                        "type": "file" if i == len(parts) - 1 else "folder",
-                        "full_path": path
-                    }
+            for doc in docs:
+                # Track products
+                if doc.product:
+                    if doc.product not in products:
+                        products[doc.product] = {
+                            "id": f"product:{doc.product}",
+                            "label": doc.product,
+                            "type": "product",
+                            "count": 0
+                        }
+                    products[doc.product]["count"] += 1
                     
-                    # Create edge to parent
-                    if i > 0:
-                        parent_path = "/".join(parts[:i])
-                        edges.append({
-                            "from": f"file:{parent_path}",
-                            "to": f"file:{path}",
-                            "type": "contains"
-                        })
+                    # Track capabilities within products
+                    if doc.capability:
+                        cap_id = f"capability:{doc.product}:{doc.capability}"
+                        if cap_id not in capabilities:
+                            capabilities[cap_id] = {
+                                "id": cap_id,
+                                "label": doc.capability,
+                                "type": "capability",
+                                "product": doc.product,
+                                "count": 0
+                            }
+                        capabilities[cap_id]["count"] += 1
+                        
+                        # Create edge from product to capability
+                        edge_id = f"{products[doc.product]['id']}->{cap_id}"
+                        if edge_id not in node_ids:
+                            edges.append({
+                                "from": products[doc.product]["id"],
+                                "to": cap_id,
+                                "type": "has_capability"
+                            })
+                            node_ids.add(edge_id)
+                    
+                    # Track platforms
+                    if doc.platform:
+                        plat_id = f"platform:{doc.platform}"
+                        if plat_id not in platforms:
+                            platforms[plat_id] = {
+                                "id": plat_id,
+                                "label": doc.platform,
+                                "type": "platform",
+                                "count": 0
+                            }
+                        platforms[plat_id]["count"] += 1
+                        
+                        # Create edge from product to platform
+                        edge_id = f"{products[doc.product]['id']}->{plat_id}"
+                        if edge_id not in node_ids:
+                            edges.append({
+                                "from": products[doc.product]["id"],
+                                "to": plat_id,
+                                "type": "supports_platform"
+                            })
+                            node_ids.add(edge_id)
+            
+            # Add all nodes
+            nodes.extend(products.values())
+            nodes.extend(capabilities.values())
+            nodes.extend(platforms.values())
         
-        nodes.extend(file_hierarchy.values())
-    
-    return {
-        "nodes": nodes,
-        "edges": edges,
-        "total_documents": len(docs),
-        "relationship_type": relationship_type
-    }
+        # Build file hierarchy relationships
+        if relationship_type == "files":
+            file_hierarchy = {}
+            
+            for doc in docs[:100]:  # Limit for file view
+                parts = doc.file_path.split("/")
+                
+                # Create hierarchy nodes
+                for i in range(len(parts)):
+                    path = "/".join(parts[:i+1])
+                    if path not in file_hierarchy:
+                        file_hierarchy[path] = {
+                            "id": f"file:{path}",
+                            "label": parts[i],
+                            "type": "file" if i == len(parts) - 1 else "folder",
+                            "full_path": path
+                        }
+                        
+                        # Create edge to parent
+                        if i > 0:
+                            parent_path = "/".join(parts[:i])
+                            edges.append({
+                                "from": f"file:{parent_path}",
+                                "to": f"file:{path}",
+                                "type": "contains"
+                            })
+            
+            nodes.extend(file_hierarchy.values())
+        
+        return {
+            "nodes": nodes,
+            "edges": edges,
+            "total_documents": len(docs),
+            "relationship_type": relationship_type
+        }
+    except Exception as e:
+        # Temporary debug logging
+        import traceback
+        import sys
+        error_details = {
+            "error_type": type(e).__name__,
+            "error_message": str(e),
+            "traceback": traceback.format_exc()
+        }
+        print(f"ERROR in get_relationships: {error_details}", file=sys.stderr)
+        raise
 
 
 @router.get("/stats")

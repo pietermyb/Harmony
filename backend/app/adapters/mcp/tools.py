@@ -7,6 +7,7 @@ return concise responses optimised for AI agent consumption.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -27,12 +28,31 @@ from app.application.document_service import DocumentService
 from app.application.memory_service import MemoryService
 from app.application.search_service import SearchService
 from app.application.vault_service import VaultService
+from app.config import settings
 from app.domain.exceptions import DocumentNotFound, VaultNotFound
 from app.workers.indexing_worker import is_vault_indexing
 
 logger = structlog.stdlib.get_logger(__name__)
 
 router = APIRouter(prefix="/api/mcp", tags=["mcp"])
+
+
+def _derive_docs_url(
+    file_path: str,
+    docs_base_url: str,
+    vault_name: str,
+) -> str | None:
+    """Derive the public docs URL from a cached file path.
+
+    The cache layout is  {REPO_CACHE_DIR}/{vault_name}/{product}/{version}/...
+    which maps 1-to-1 to  {docs_base_url}/{product}/{version}/...html
+    """
+    prefix = str(Path(settings.REPO_CACHE_DIR) / vault_name) + "/"
+    if not file_path.startswith(prefix):
+        return None
+    rel = file_path[len(prefix):]
+    rel_no_ext = str(Path(rel).with_suffix(""))
+    return f"{docs_base_url.rstrip('/')}/{rel_no_ext}"
 
 
 async def _resolve_vault_ids(
@@ -118,6 +138,22 @@ async def search_knowledge(
         except Exception:
             logger.warning("Memory recording failed", user_id=user_id)
 
+    # Build a vault name → docs_base_url map for URL derivation
+    all_vaults = await vault_service.list_vaults()
+    vault_docs_url: dict[str, str | None] = {
+        v.name: v.docs_base_url for v in all_vaults
+    }
+
+    def _get_docs_url(r: dict[str, Any]) -> str | None:
+        # Prefer URL stored in metadata (set during re-indexing)
+        if r.get("metadata", {}).get("docs_url"):
+            return r["metadata"]["docs_url"]
+        # Fall back to runtime derivation for already-indexed documents
+        base = vault_docs_url.get(r["vault_name"])
+        if base:
+            return _derive_docs_url(r["file_path"], base, r["vault_name"])
+        return None
+
     response: dict[str, Any] = {
         "query": query,
         "total": len(results),
@@ -133,6 +169,7 @@ async def search_knowledge(
                 "capability": r.get("capability", ""),
                 "platform": r.get("platform", ""),
                 "content_type": r.get("content_type", ""),
+                "docs_url": _get_docs_url(r),
             }
             for r in results
         ],
@@ -166,9 +203,15 @@ async def get_document(
         return {"error": str(exc)}
 
     vault_name = ""
+    docs_url: str | None = None
     try:
         vault = await vault_service.get_vault(doc.vault_id)
         vault_name = vault.name
+        if vault.docs_base_url:
+            docs_url = (
+                doc.metadata.get("docs_url")
+                or _derive_docs_url(doc.file_path, vault.docs_base_url, vault_name)
+            )
     except VaultNotFound:
         pass
 
@@ -186,6 +229,7 @@ async def get_document(
         "content_type": doc.content_type,
         "metadata": doc.metadata,
         "source_repo": doc.source_repo,
+        "docs_url": docs_url,
     }
 
 

@@ -59,6 +59,7 @@ class VaultRepositoryPG:
                 version_aware=vault.version_aware,
                 metadata_extraction=vault.metadata_extraction.value,
                 enabled=vault.enabled,
+                docs_base_url=vault.docs_base_url,
             )
         )
         await self._session.flush()
@@ -82,6 +83,7 @@ def _to_model(vault: Vault) -> VaultModel:
         version_aware=vault.version_aware,
         metadata_extraction=vault.metadata_extraction.value,
         enabled=vault.enabled,
+        docs_base_url=vault.docs_base_url,
     )
 
 
@@ -98,6 +100,7 @@ def _to_entity(model: VaultModel) -> Vault:
         version_aware=model.version_aware,
         metadata_extraction=MetadataExtraction(model.metadata_extraction),
         enabled=model.enabled,
+        docs_base_url=model.docs_base_url,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )

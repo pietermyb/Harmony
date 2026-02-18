@@ -44,6 +44,7 @@ class Vault:
     version_aware: bool = False
     metadata_extraction: MetadataExtraction = MetadataExtraction.NONE
     enabled: bool = True
+    docs_base_url: str | None = None
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=_utcnow)
     updated_at: datetime = field(default_factory=_utcnow)

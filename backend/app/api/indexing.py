@@ -58,3 +58,32 @@ async def list_jobs(
         }
         for j in jobs
     ]
+
+
+@router.post("/jobs/{job_id}/cancel")
+async def cancel_job(
+    job_id: UUID,
+    job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
+):
+    """Cancel a running indexing job."""
+    job = await job_repo.get_by_id(job_id)
+    if not job:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    if job.status.value != "running":
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot cancel job with status {job.status.value}"
+        )
+    
+    from app.domain.entities import IndexingStatus
+    job.status = IndexingStatus.FAILED
+    job.error_message = "Cancelled by user"
+    await job_repo.update(job)
+    
+    return {
+        "message": "Job cancelled",
+        "job_id": str(job_id)
+    }

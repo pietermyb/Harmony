@@ -91,6 +91,10 @@ export const api = {
     if (vaultId) params.set("vault_id", vaultId);
     return request<IndexingJob[]>(`/indexing/jobs?${params}`);
   },
+  cancelIndexingJob: (jobId: string) =>
+    request<{ message: string; job_id: string }>(`/indexing/jobs/${jobId}/cancel`, { method: "POST" }),
+  resumeIndexing: (vaultId: string) =>
+    request<{ message: string; vault_id: string }>(`/vaults/${vaultId}/index/resume`, { method: "POST" }),
 
   // Memory (Phase 8)
   addMemory: (data: AddMemoryRequest) =>

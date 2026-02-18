@@ -12,13 +12,17 @@ _running_vaults: set[UUID] = set()
 _lock = asyncio.Lock()
 
 
-async def start_indexing_task(vault_id: UUID) -> None:
+async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
     """Run indexing for a vault as a background asyncio task.
 
     Creates its own database session and service instances so it is
     independent of the HTTP request lifecycle.  Prevents concurrent
     runs for the same vault while allowing multiple vaults to index
     in parallel.
+    
+    Args:
+        vault_id: The ID of the vault to index
+        resume: If True, resume from where a previous job left off instead of starting fresh
     """
     async with _lock:
         if vault_id in _running_vaults:
@@ -31,7 +35,7 @@ async def start_indexing_task(vault_id: UUID) -> None:
     async with async_session_factory() as session:
         try:
             service = _build_indexing_service(session)
-            await service.run_full_index(vault_id)
+            await service.run_full_index(vault_id, resume=resume)
             # Final commit for completion status
             await session.commit()
         except Exception:
