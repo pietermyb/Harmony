@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import structlog
 from typing import Any
 from uuid import UUID
 
@@ -9,8 +10,11 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from app.application.search_service import SearchService
+from app.application.memory_service import MemoryService
 
-from .dependencies import get_search_service
+from .dependencies import get_search_service, get_memory_service
+
+logger = structlog.stdlib.get_logger(__name__)
 
 router = APIRouter(prefix="/search")
 
@@ -20,6 +24,7 @@ class SearchRequest(BaseModel):
     top_k: int = 10
     vault_ids: list[UUID] | None = None
     filters: dict[str, list[str]] | None = None
+    user_id: str | None = None  # For memory-augmented search (Phase 8)
 
 
 class SearchResult(BaseModel):
@@ -37,10 +42,16 @@ class SearchResult(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class MemoryContext(BaseModel):
+    memory: str
+    score: float
+
+
 class SearchResponse(BaseModel):
     results: list[SearchResult]
     query: str
     total: int
+    memory_context: list[MemoryContext] | None = None
 
 
 class SearchFacets(BaseModel):
@@ -61,18 +72,56 @@ class SuggestItem(BaseModel):
 async def search(
     request: SearchRequest,
     service: SearchService = Depends(get_search_service),
+    memory_service: MemoryService = Depends(get_memory_service),
 ):
+    # Memory-augmented search (Phase 8)
+    memory_context: list[dict] = []
+    if request.user_id:
+        try:
+            memory_context = await memory_service.get_context(
+                request.user_id, request.query
+            )
+        except Exception:
+            logger.warning(
+                "Memory context retrieval failed", user_id=request.user_id
+            )
+
     results = await service.search(
         query=request.query,
         top_k=request.top_k,
         vault_ids=request.vault_ids,
         filters=request.filters,
     )
-    return SearchResponse(
-        results=[SearchResult(**r) for r in results],
-        query=request.query,
-        total=len(results),
-    )
+
+    # Record interaction for memory if user_id provided and results found
+    if request.user_id and results:
+        try:
+            messages = [
+                {"role": "user", "content": request.query},
+                {
+                    "role": "assistant",
+                    "content": f"Found {len(results)} results: {', '.join(r['title'] for r in results[:3])}",
+                },
+            ]
+            await memory_service.record_interaction(
+                request.user_id, None, messages
+            )
+        except Exception:
+            logger.warning("Memory recording failed", user_id=request.user_id)
+
+    response_data = {
+        "results": [SearchResult(**r) for r in results],
+        "query": request.query,
+        "total": len(results),
+    }
+
+    if memory_context:
+        response_data["memory_context"] = [
+            MemoryContext(memory=m.get("memory", ""), score=m.get("score", 0))
+            for m in memory_context
+        ]
+
+    return SearchResponse(**response_data)
 
 
 @router.get("/facets", response_model=SearchFacets)

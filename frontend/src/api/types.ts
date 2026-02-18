@@ -62,6 +62,7 @@ export interface SearchResponse {
   results: SearchResult[];
   query: string;
   total: number;
+  memory_context?: MemoryContext[];
 }
 
 export interface SearchFacets {
@@ -125,4 +126,40 @@ export interface HealthResponse {
     documents_processed: number;
   } | null;
   backend_port: number;
+  mem0_enabled?: boolean;
+  memory_count?: number;
+}
+
+// Memory-related types (Phase 8)
+export interface MemoryItem {
+  id: string;
+  memory: string;
+  metadata: Record<string, unknown>;
+  score?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AddMemoryRequest {
+  user_id: string;
+  messages: Array<{ role: string; content: string }>;
+  session_id?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface MemorySearchResponse {
+  user_id: string;
+  total: number;
+  memories: MemoryItem[];
+}
+
+export interface MemoryStatsResponse {
+  mem0_enabled: boolean;
+  total_memories?: number;
+  note: string;
+}
+
+export interface MemoryContext {
+  memory: string;
+  score: number;
 }

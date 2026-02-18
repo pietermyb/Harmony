@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
-import type { IndexingJob, Vault } from "../api/types";
+import type { DocumentStats, HealthResponse, IndexingJob, Vault } from "../api/types";
 import { useToast } from "../components/Toast";
 import ConfirmDialog from "../components/ConfirmDialog";
 
@@ -10,9 +10,13 @@ export default function IndexingPage() {
   const [jobs, setJobs] = useState<IndexingJob[]>([]);
   const [selectedVault, setSelectedVault] = useState("");
   const [indexTarget, setIndexTarget] = useState<Vault | null>(null);
+  const [stats, setStats] = useState<DocumentStats | null>(null);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
 
   useEffect(() => {
     api.listVaults().then(setVaults).catch(() => {});
+    api.getDocumentStats().then(setStats).catch(() => {});
+    api.health().then(setHealth).catch(() => {});
   }, []);
 
   const loadJobs = () => {
@@ -48,6 +52,57 @@ export default function IndexingPage() {
     <div className="p-6">
       <h1 className="text-2xl font-bold text-text-primary mb-1">Indexing</h1>
       <p className="text-sm text-text-secondary mb-6">Trigger and monitor indexing jobs</p>
+
+      {/* Stats section (Story 8.3.4) */}
+      {(stats || health) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          {stats && (
+            <>
+              <div className="bg-surface-secondary border border-border-primary rounded-lg p-4">
+                <p className="text-xs text-text-muted uppercase tracking-wider mb-1">
+                  Total Documents
+                </p>
+                <p className="text-2xl font-bold text-text-primary">
+                  {stats.total_chunks.toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-surface-secondary border border-border-primary rounded-lg p-4">
+                <p className="text-xs text-text-muted uppercase tracking-wider mb-1">
+                  Indexed Files
+                </p>
+                <p className="text-2xl font-bold text-text-primary">
+                  {stats.total_files.toLocaleString()}
+                </p>
+              </div>
+            </>
+          )}
+          {health?.mem0_enabled && (
+            <div className="bg-surface-secondary border border-accent/30 rounded-lg p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <svg className="w-4 h-4 text-accent" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                </svg>
+                <p className="text-xs text-text-muted uppercase tracking-wider">
+                  AI Memories
+                </p>
+              </div>
+              <p className="text-2xl font-bold text-accent">
+                {health.memory_count !== undefined 
+                  ? health.memory_count.toLocaleString() 
+                  : "Active"}
+              </p>
+            </div>
+          )}
+          <div className="bg-surface-secondary border border-border-primary rounded-lg p-4">
+            <p className="text-xs text-text-muted uppercase tracking-wider mb-1">
+              Active Vaults
+            </p>
+            <p className="text-2xl font-bold text-text-primary">
+              {health?.vault_count || stats?.vault_count || 0}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
         {vaults

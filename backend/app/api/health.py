@@ -21,6 +21,7 @@ async def health(session: AsyncSession = Depends(get_session)):
 
     vault_count = 0
     index_status: dict | None = None
+    memory_count: int | None = None
 
     if db_ok:
         try:
@@ -49,13 +50,32 @@ async def health(session: AsyncSession = Depends(get_session)):
                     ),
                     "documents_processed": latest_job.documents_processed,
                 }
+
+            # Memory count (Story 8.3.2)
+            if settings.MEM0_ENABLED:
+                try:
+                    # Query mem0_memories table if it exists
+                    result = await session.execute(
+                        text("SELECT COUNT(*) FROM mem0_memories")
+                    )
+                    memory_count = result.scalar() or 0
+                except Exception:
+                    # Table might not exist yet
+                    memory_count = None
+
         except Exception:
             pass
 
-    return {
+    response = {
         "status": "healthy" if db_ok else "degraded",
         "database": "connected" if db_ok else "disconnected",
         "vault_count": vault_count,
         "last_index": index_status,
         "backend_port": settings.BACKEND_HOST_PORT,
+        "mem0_enabled": settings.MEM0_ENABLED,
     }
+
+    if memory_count is not None:
+        response["memory_count"] = memory_count
+
+    return response

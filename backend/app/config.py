@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     BACKEND_HOST_PORT: int = 8001
 
-    CORS_ORIGINS: str = "http://localhost:3000"
+    CORS_ORIGINS: str = "http://localhost:3001,http://localhost:3000"
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "json"
 

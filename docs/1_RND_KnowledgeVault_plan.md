@@ -778,41 +778,41 @@ Vaults (registered at runtime):
 
 ### Story 8.1: Memory-Aware Search Experience
 
-- [ ] **8.1.1** Update `frontend/src/pages/SearchPage.tsx`:
+- [x] **8.1.1** Update `frontend/src/pages/SearchPage.tsx`:
   - Add optional "User ID" input (pre-filled from local storage or browser fingerprint) to enable memory features
   - When `user_id` is provided, show a "Memory Context" section above search results displaying relevant memories that influenced the search
   - Badge on results indicating "informed by memory" when memory context was used
-- [ ] **8.1.2** Update `frontend/src/hooks/useSearch.ts`:
+- [x] **8.1.2** Update `frontend/src/hooks/useSearch.ts`:
   - Pass `user_id` to `POST /api/search` when memory is enabled
   - Handle `memory_context` field in search response
-- [ ] **8.1.3** Add user preference toggle: "Enable memory" in the layout header — stored in `localStorage`
+- [x] **8.1.3** Add user preference toggle: "Enable memory" in the layout header — stored in `localStorage`
 
 ### Story 8.2: Memory Management Page
 
-- [ ] **8.2.1** Create `frontend/src/pages/MemoryPage.tsx` — route: `/memory`:
+- [x] **8.2.1** Create `frontend/src/pages/MemoryPage.tsx` — route: `/memory`:
   - User ID selector / input
   - List of stored memories for the selected user with timestamps and metadata
   - Search box to semantically search through memories
   - Delete individual memories (with confirmation)
   - "Clear all memories" button with confirmation dialog
-- [ ] **8.2.2** Create `frontend/src/components/MemoryCard.tsx` — individual memory display:
+- [x] **8.2.2** Create `frontend/src/components/MemoryCard.tsx` — individual memory display:
   - Memory text
   - Timestamp, session ID, metadata tags
   - Delete button
-- [ ] **8.2.3** Add memory stats to the health/stats dashboard (total memories, active users)
-- [ ] **8.2.4** Add route to sidebar navigation
+- [x] **8.2.3** Add memory stats to the health/stats dashboard (total memories, active users)
+- [x] **8.2.4** Add route to sidebar navigation
 
 ### Story 8.3: Testing & Observability
 
-- [ ] **8.3.1** Add structured logging for all memory operations (add, search, delete) with user_id and timing
-- [ ] **8.3.2** Add `GET /api/health` enhancement — include mem0 status (enabled/disabled, memory count, last activity)
-- [ ] **8.3.3** Add E2E test scenario:
+- [x] **8.3.1** Add structured logging for all memory operations (add, search, delete) with user_id and timing
+- [x] **8.3.2** Add `GET /api/health` enhancement — include mem0 status (enabled/disabled, memory count, last activity)
+- [x] **8.3.3** Add E2E test scenario:
   - MCP client searches for "payments configuration"
   - Memory is stored for the interaction
   - MCP client searches again — verify memory context is returned
   - Delete memory — verify it's gone
-- [ ] **8.3.4** Add memory metrics to indexing dashboard: memory table row count, storage size estimate
-- [ ] **8.3.5** Document mem0 configuration in README (how to enable, configure LLM provider, memory retention)
+- [x] **8.3.4** Add memory metrics to indexing dashboard: memory table row count, storage size estimate
+- [x] **8.3.5** Document mem0 configuration in README (how to enable, configure LLM provider, memory retention)
 
 ---
 

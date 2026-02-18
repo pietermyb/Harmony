@@ -1,9 +1,12 @@
 import type {
+  AddMemoryRequest,
   CreateVaultRequest,
   DocumentItem,
   DocumentStats,
   HealthResponse,
   IndexingJob,
+  MemorySearchResponse,
+  MemoryStatsResponse,
   SearchFacets,
   SearchResponse,
   SuggestItem,
@@ -45,10 +48,10 @@ export const api = {
     request<{ message: string }>(`/vaults/${vaultId}/index`, { method: "POST" }),
 
   // Search
-  search: (query: string, topK = 10, vaultIds?: string[], filters?: Record<string, string[]>) =>
+  search: (query: string, topK = 10, vaultIds?: string[], filters?: Record<string, string[]>, userId?: string) =>
     request<SearchResponse>("/search", {
       method: "POST",
-      body: JSON.stringify({ query, top_k: topK, vault_ids: vaultIds, filters }),
+      body: JSON.stringify({ query, top_k: topK, vault_ids: vaultIds, filters, user_id: userId }),
     }),
   getFacets: () => request<SearchFacets>("/search/facets"),
   suggest: (q: string, vaultId?: string, limit = 5) => {
@@ -86,4 +89,25 @@ export const api = {
     if (vaultId) params.set("vault_id", vaultId);
     return request<IndexingJob[]>(`/indexing/jobs?${params}`);
   },
+
+  // Memory (Phase 8)
+  addMemory: (data: AddMemoryRequest) =>
+    request<{ status: string; result: Record<string, unknown> }>("/memory", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  listMemories: (userId: string, sessionId?: string) => {
+    const params = sessionId ? `?session_id=${sessionId}` : "";
+    return request<MemorySearchResponse>(`/memory/${userId}${params}`);
+  },
+  searchMemories: (userId: string, query: string, limit = 5) => {
+    const params = new URLSearchParams({ query, limit: String(limit) });
+    return request<MemorySearchResponse>(`/memory/${userId}/search?${params}`);
+  },
+  deleteMemory: (userId: string, memoryId?: string) =>
+    request<{ status: string; deleted: string }>(
+      memoryId ? `/memory/${userId}/${memoryId}` : `/memory/${userId}`,
+      { method: "DELETE" },
+    ),
+  getMemoryStats: () => request<MemoryStatsResponse>("/memory/stats"),
 };

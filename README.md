@@ -143,13 +143,118 @@ All platform-level settings are in `.env`. Vault-specific config lives in the da
 | `LOG_LEVEL` | `INFO` | Logging level |
 | `LOG_FORMAT` | `json` | `json` for structured, `console` for human-readable |
 | `CORS_ORIGINS` | `http://localhost:3000` | Allowed CORS origins |
-| `MEM0_ENABLED` | `false` | Enable mem0 memory layer |
+| `MEM0_ENABLED` | `false` | Enable mem0 persistent AI memory layer |
+| `MEM0_LLM_DEPLOYMENT` | `gpt-5` | Chat completion model for fact extraction (must be a chat model, not embedding) |
+| `MEM0_LLM_API_VERSION` | `2024-12-01-preview` | API version for mem0 LLM |
+| `MEM0_LLM_TEMPERATURE` | `0.1` | Temperature for mem0 LLM |
+| `MEM0_LLM_MAX_TOKENS` | `2000` | Max tokens for mem0 LLM responses |
+
+## mem0 Memory Layer (Optional)
+
+The platform includes an optional **persistent AI memory layer** powered by [mem0](https://github.com/mem0ai/mem0). When enabled, AI agents retain context across sessions — remembering what you've searched for, which vaults are relevant, key terminology, and decisions made.
+
+### Architecture
+
+- **Vector Store**: Reuses existing PostgreSQL + pgVector (separate `mem0_memories` table)
+- **Embeddings**: Reuses `EMBEDDING_DEPLOYMENT` (e.g., `text-embedding-3-small`)
+- **LLM**: Requires a **chat completion model** (e.g., `gpt-5`) for fact extraction and memory deduplication — this is separate from the embedding model
+- **Isolation**: Each `user_id` gets isolated memories (multi-tenant ready)
+
+### Enabling mem0
+
+1. **Set environment variables** in `.env`:
+   ```bash
+   MEM0_ENABLED=true
+   MEM0_LLM_DEPLOYMENT=gpt-5
+   MEM0_LLM_API_VERSION=2024-12-01-preview
+   ```
+
+2. **Restart the stack**:
+   ```bash
+   docker compose restart backend
+   ```
+
+3. **Verify activation**:
+   ```bash
+   curl http://localhost:8001/api/health
+   # Look for: "mem0_enabled": true
+   ```
+
+### Using Memory in the UI
+
+1. **Search Page**: Toggle "AI Memory" in the filter sidebar
+   - Enter your user ID (auto-generated and saved to localStorage)
+   - When enabled, relevant memories appear above search results
+   - Each search interaction is recorded for future context
+
+2. **Memory Page** (`/memory`):
+   - View all stored memories for a user
+   - Semantically search through memories
+   - Delete individual or all memories
+   - Filter by session ID
+
+### Using Memory via API
+
+```bash
+# Search with memory context
+curl -X POST http://localhost:8001/api/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "payments configuration",
+    "top_k": 5,
+    "user_id": "developer-123"
+  }'
+
+# List memories for a user
+curl http://localhost:8001/api/memory/developer-123
+
+# Search memories semantically
+curl "http://localhost:8001/api/memory/developer-123/search?query=payments&limit=5"
+
+# Delete all memories for a user
+curl -X DELETE http://localhost:8001/api/memory/developer-123
+```
+
+### Using Memory via MCP
+
+MCP tools automatically support memory when `user_id` is provided:
+
+- **`search_knowledge`** — accepts optional `user_id` parameter; returns `memory_context` and records interactions
+- **`remember`** — manually store a memory
+- **`recall`** — search memories without searching vaults
+- **`forget`** — delete specific memory or all user memories
+- **`list_memories`** — list all stored memories
+- **`preserve_context`** — save session context for AI agent handoffs
+- **`restore_context`** — restore preserved session context
+
+### Memory Retention & Privacy
+
+- **Memories are persistent** until explicitly deleted (no automatic expiration)
+- **User isolation**: Each `user_id` sees only their own memories
+- **Storage**: Stored in PostgreSQL `mem0_memories` table (same database as documents)
+- **Deletion**: Use the Memory page UI or `DELETE /api/memory/{user_id}` to clear memories
+
+### Troubleshooting
+
+**"Memory layer is disabled" in UI**:
+- Verify `MEM0_ENABLED=true` in `.env`
+- Check `MEM0_LLM_DEPLOYMENT` points to a valid chat completion model (not an embedding model)
+- Restart backend: `docker compose restart backend`
+
+**"Memory count not showing in health endpoint"**:
+- The `mem0_memories` table is created on first memory operation
+- Trigger a search with `user_id` or add a memory via the API
+
+**"LLM errors in logs"**:
+- Ensure `MEM0_LLM_DEPLOYMENT` is a **chat completion model** (e.g., `gpt-5`), not an embedding model
+- Verify `AZURE_OPENAI_API_KEY` has access to the deployment
+- Check `MEM0_LLM_API_VERSION` matches your Azure OpenAI setup
 
 ## API Endpoints
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/health` | Health check (DB, vault count, index status) |
+| `GET` | `/api/health` | Health check (DB, vault count, index status, mem0 status) |
 | `GET` | `/api/vaults` | List all vaults |
 | `POST` | `/api/vaults` | Register a new vault |
 | `GET` | `/api/vaults/{id}` | Get vault details |
@@ -157,7 +262,7 @@ All platform-level settings are in `.env`. Vault-specific config lives in the da
 | `DELETE` | `/api/vaults/{id}` | Delete vault and its documents |
 | `POST` | `/api/vaults/{id}/index` | Trigger indexing for a vault |
 | `GET` | `/api/vaults/{id}/status` | Get vault indexing status |
-| `POST` | `/api/search` | Semantic search (cross-vault) |
+| `POST` | `/api/search` | Semantic search (cross-vault, supports `user_id` for memory) |
 | `GET` | `/api/search/facets` | Get filter facet values |
 | `GET` | `/api/search/suggest` | Title prefix search |
 | `GET` | `/api/documents` | List indexed documents |
@@ -165,6 +270,12 @@ All platform-level settings are in `.env`. Vault-specific config lives in the da
 | `POST` | `/api/knowledge` | Add manual knowledge entry |
 | `GET` | `/api/indexing/status` | Current indexing status |
 | `GET` | `/api/indexing/jobs` | Past indexing job history |
+| `POST` | `/api/memory` | Store a memory (requires `user_id`, `messages`) |
+| `GET` | `/api/memory/{user_id}` | List all memories for a user |
+| `GET` | `/api/memory/{user_id}/search` | Search memories semantically |
+| `DELETE` | `/api/memory/{user_id}` | Delete all memories for a user |
+| `DELETE` | `/api/memory/{user_id}/{memory_id}` | Delete specific memory |
+| `GET` | `/api/memory/stats` | Memory layer statistics |
 
 ## MCP Configuration
 

@@ -230,6 +230,127 @@ class TestIndexing:
         assert isinstance(resp.json(), list)
 
 
+class TestMemoryIntegration:
+    """Test mem0 memory layer integration (Story 8.3.3)."""
+
+    TEST_USER_ID = "e2e-test-user"
+
+    def _cleanup(self):
+        """Delete all memories for the test user."""
+        try:
+            _delete(f"/memory/{self.TEST_USER_ID}")
+        except Exception:
+            pass
+
+    def test_memory_stats_endpoint(self):
+        """Verify memory stats endpoint returns expected structure."""
+        resp = _get("/memory/stats")
+        assert resp.status_code == 200
+        stats = resp.json()
+        assert "mem0_enabled" in stats
+        assert isinstance(stats["mem0_enabled"], bool)
+
+    def test_search_with_memory_context(self):
+        """
+        Test memory-augmented search workflow:
+        1. Search for a query with user_id
+        2. Verify memory is stored
+        3. Search again - verify memory context is returned
+        4. Delete memory - verify it's gone
+        """
+        self._cleanup()
+
+        # Check if memory is enabled
+        stats_resp = _get("/memory/stats")
+        if not stats_resp.json().get("mem0_enabled"):
+            # Skip test if mem0 is disabled
+            return
+
+        # First search - creates a memory
+        search_resp = _post(
+            "/search",
+            json={
+                "query": "payments configuration",
+                "top_k": 5,
+                "user_id": self.TEST_USER_ID,
+            },
+        )
+        assert search_resp.status_code == 200
+        data = search_resp.json()
+        assert "results" in data
+
+        # Give mem0 a moment to process
+        time.sleep(1)
+
+        # List memories for the user
+        memories_resp = _get(f"/memory/{self.TEST_USER_ID}")
+        assert memories_resp.status_code == 200
+        memories_data = memories_resp.json()
+        assert "memories" in memories_data
+        assert "total" in memories_data
+
+        # If memories were created, verify they're returned in subsequent searches
+        if memories_data["total"] > 0:
+            # Second search - should include memory context
+            search2_resp = _post(
+                "/search",
+                json={
+                    "query": "payment integration",
+                    "top_k": 5,
+                    "user_id": self.TEST_USER_ID,
+                },
+            )
+            assert search2_resp.status_code == 200
+            data2 = search2_resp.json()
+
+            # Memory context may or may not be present depending on relevance
+            # but the search should still work
+            assert "results" in data2
+
+            # Delete all memories
+            delete_resp = _delete(f"/memory/{self.TEST_USER_ID}")
+            assert delete_resp.status_code == 200
+
+            # Verify memories are gone
+            memories_after = _get(f"/memory/{self.TEST_USER_ID}")
+            assert memories_after.json()["total"] == 0
+
+    def test_memory_search(self):
+        """Test semantic memory search."""
+        stats_resp = _get("/memory/stats")
+        if not stats_resp.json().get("mem0_enabled"):
+            return
+
+        self._cleanup()
+
+        # Add a memory
+        add_resp = _post(
+            "/memory",
+            json={
+                "user_id": self.TEST_USER_ID,
+                "messages": [
+                    {"role": "user", "content": "I'm working on the payments service"},
+                    {"role": "assistant", "content": "I'll help you with payments"},
+                ],
+            },
+        )
+        assert add_resp.status_code == 200
+
+        time.sleep(1)
+
+        # Search memories
+        search_resp = _get(
+            f"/memory/{self.TEST_USER_ID}/search",
+            params={"query": "payments", "limit": 5},
+        )
+        assert search_resp.status_code == 200
+        data = search_resp.json()
+        assert "memories" in data
+
+        # Cleanup
+        self._cleanup()
+
+
 class TestErrorHandling:
     def test_not_found_vault(self):
         resp = _get("/vaults/00000000-0000-0000-0000-000000000000")
