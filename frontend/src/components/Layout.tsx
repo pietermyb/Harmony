@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useTheme } from "./ThemeProvider";
 
@@ -10,6 +11,9 @@ const navItems = [
   { to: "/graph", label: "Graph", icon: "M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" },
   { to: "/memory", label: "Memory", icon: "M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" },
 ];
+
+const settingsIcon = "M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.28z";
+const settingsCircle = "M15 12a3 3 0 11-6 0 3 3 0 016 0z";
 
 function NavIcon({ d }: { d: string }) {
   return (
@@ -30,8 +34,24 @@ const themeOptions: { value: ThemeOption; icon: string; label: string }[] = [
   { value: "dark", icon: moonPath, label: "Dark" },
 ];
 
-function ThemeSwitcher() {
+function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
   const { theme, setTheme } = useTheme();
+
+  if (collapsed) {
+    const active = themeOptions.find((o) => o.value === theme) ?? themeOptions[1];
+    const next = themeOptions[(themeOptions.findIndex((o) => o.value === theme) + 1) % themeOptions.length];
+    return (
+      <button
+        onClick={() => setTheme(next.value)}
+        title={`Theme: ${active.label} — click to switch`}
+        className="w-full flex items-center justify-center p-2.5 rounded-lg text-text-muted hover:bg-surface-hover hover:text-text-secondary transition-colors"
+      >
+        <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" d={active.icon} />
+        </svg>
+      </button>
+    );
+  }
 
   return (
     <div className="flex items-center bg-surface-tertiary rounded-lg p-0.5">
@@ -55,22 +75,58 @@ function ThemeSwitcher() {
   );
 }
 
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem("sidebar-collapsed") === "true";
+  } catch {
+    return false;
+  }
+}
+
 export default function Layout() {
+  const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
+
+  const toggle = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("sidebar-collapsed", String(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
+
   return (
     <div className="flex h-screen bg-surface-primary">
-      <aside className="w-60 bg-surface-secondary border-r border-border-primary flex flex-col">
-        <div className="px-5 py-6 border-b border-border-primary">
-          <h1 className="text-lg font-bold tracking-tight text-text-primary">Knowledge Vault</h1>
-          <p className="text-xs text-text-muted mt-0.5">RnD Platform</p>
+      <aside
+        className={`bg-surface-secondary border-r border-border-primary flex flex-col transition-[width] duration-200 ease-in-out overflow-hidden ${
+          collapsed ? "w-[56px]" : "w-60"
+        }`}
+      >
+        {/* Logo / header */}
+        <div className={`border-b border-border-primary flex items-center ${collapsed ? "px-0 py-0 justify-center h-[73px]" : "px-5 py-6"}`}>
+          {collapsed ? (
+            <span className="text-accent font-bold text-lg select-none" title="Knowledge Vault">⬡</span>
+          ) : (
+            <>
+              <div>
+                <h1 className="text-lg font-bold tracking-tight text-text-primary">Knowledge Vault</h1>
+                <p className="text-xs text-text-muted mt-0.5">RnD Platform</p>
+              </div>
+            </>
+          )}
         </div>
-        <nav className="flex-1 py-4 space-y-1 px-3">
+
+        {/* Nav items */}
+        <nav className={`flex-1 py-4 space-y-1 ${collapsed ? "px-1.5" : "px-3"}`}>
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === "/"}
+              title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                `flex items-center rounded-lg text-sm font-medium transition-colors ${
+                  collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
+                } ${
                   isActive
                     ? "bg-accent text-white"
                     : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
@@ -78,15 +134,20 @@ export default function Layout() {
               }
             >
               <NavIcon d={item.icon} />
-              {item.label}
+              {!collapsed && item.label}
             </NavLink>
           ))}
         </nav>
-        <div className="px-3 pb-2 space-y-2">
+
+        {/* Bottom section */}
+        <div className={`pb-2 space-y-2 ${collapsed ? "px-1.5" : "px-3"}`}>
           <NavLink
             to="/settings"
+            title={collapsed ? "Settings" : undefined}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              `flex items-center rounded-lg text-sm font-medium transition-colors ${
+                collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
+              } ${
                 isActive
                   ? "bg-accent text-white"
                   : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
@@ -94,15 +155,30 @@ export default function Layout() {
             }
           >
             <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.28z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d={settingsIcon} />
+              <path strokeLinecap="round" strokeLinejoin="round" d={settingsCircle} />
             </svg>
-            Settings
+            {!collapsed && "Settings"}
           </NavLink>
-          <ThemeSwitcher />
+          <ThemeSwitcher collapsed={collapsed} />
         </div>
-        <div className="px-5 py-4 border-t border-border-primary text-xs text-text-muted">
-          v0.1.0
+
+        {/* Version + collapse toggle */}
+        <div className={`border-t border-border-primary flex items-center ${collapsed ? "justify-center py-3" : "justify-between px-5 py-4"}`}>
+          {!collapsed && <span className="text-xs text-text-muted">v0.1.0</span>}
+          <button
+            onClick={toggle}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="flex items-center justify-center w-6 h-6 rounded-md text-text-muted hover:text-text-secondary hover:bg-surface-hover transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+              {collapsed ? (
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+              )}
+            </svg>
+          </button>
         </div>
       </aside>
 

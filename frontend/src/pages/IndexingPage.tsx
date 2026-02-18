@@ -126,7 +126,7 @@ export default function IndexingPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
         {vaults
-          .filter((v) => v.source_type === "git" && v.enabled)
+          .filter((v) => v.source_type !== "manual" && v.enabled)
           .map((vault) => {
             const isRunning = jobs.some(
               (j) => j.vault_id === vault.id && (j.status === "running" || j.status === "pending"),

@@ -15,6 +15,8 @@ def _utcnow() -> datetime:
 
 class SourceType(str, enum.Enum):
     GIT = "git"
+    GITHUB = "github"
+    UPLOAD = "upload"
     LOCAL = "local"
     MANUAL = "manual"
 
@@ -23,6 +25,7 @@ class MetadataExtraction(str, enum.Enum):
     PATH_BASED = "path_based"
     FRONTMATTER = "frontmatter"
     NONE = "none"
+    AI = "ai"
 
 
 class IndexingStatus(str, enum.Enum):
@@ -45,6 +48,7 @@ class Vault:
     metadata_extraction: MetadataExtraction = MetadataExtraction.NONE
     enabled: bool = True
     docs_base_url: str | None = None
+    github_token: str | None = None
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=_utcnow)
     updated_at: datetime = field(default_factory=_utcnow)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { DocumentItem, DocumentStats, Vault } from "../api/types";
-import DocumentDetail from "../components/DocumentDetail";
+import DocumentPanel from "../components/DocumentPanel";
 
 export default function DocumentsPage() {
   const [docs, setDocs] = useState<DocumentItem[]>([]);
@@ -9,19 +9,23 @@ export default function DocumentsPage() {
   const [vaults, setVaults] = useState<Vault[]>([]);
   const [selectedVault, setSelectedVault] = useState("");
   const [offset, setOffset] = useState(0);
-  const [expandedDoc, setExpandedDoc] = useState<DocumentItem | null>(null);
+  const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
   const limit = 50;
 
   const vaultNameMap = Object.fromEntries(vaults.map((v) => [v.id, v.name]));
+
+  const loadDocs = () => {
+    const vaultId = selectedVault || undefined;
+    api.listDocuments(offset, limit, vaultId).then(setDocs).catch(() => {});
+    api.getDocumentStats(vaultId).then(setStats).catch(() => {});
+  };
 
   useEffect(() => {
     api.listVaults().then(setVaults).catch(() => {});
   }, []);
 
   useEffect(() => {
-    const vaultId = selectedVault || undefined;
-    api.listDocuments(offset, limit, vaultId).then(setDocs).catch(() => {});
-    api.getDocumentStats(vaultId).then(setStats).catch(() => {});
+    loadDocs();
   }, [selectedVault, offset]);
 
   return (
@@ -36,7 +40,9 @@ export default function DocumentsPage() {
           onChange={(e) => {
             setSelectedVault(e.target.value);
             setOffset(0);
+            setSelectedDoc(null);
           }}
+          aria-label="Filter by vault"
           className="border border-border-primary bg-surface-secondary text-text-primary rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-accent focus:border-accent"
         >
           <option value="">All Vaults</option>
@@ -71,6 +77,7 @@ export default function DocumentsPage() {
               <th className="text-left px-4 py-3 font-medium text-text-muted">File Path</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Vault</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Product</th>
+              <th className="text-left px-4 py-3 font-medium text-text-muted">Content Type</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Chunk</th>
             </tr>
           </thead>
@@ -78,13 +85,17 @@ export default function DocumentsPage() {
             {docs.map((doc) => (
               <tr
                 key={doc.id}
-                className="hover:bg-surface-hover cursor-pointer transition-colors"
-                onClick={() => setExpandedDoc(expandedDoc?.id === doc.id ? null : doc)}
+                className={`cursor-pointer transition-colors ${
+                  selectedDoc?.id === doc.id
+                    ? "bg-accent-muted"
+                    : "hover:bg-surface-hover"
+                }`}
+                onClick={() => setSelectedDoc(selectedDoc?.id === doc.id ? null : doc)}
               >
                 <td className="px-4 py-3 font-medium text-text-primary truncate max-w-[200px]">
                   {doc.title || "Untitled"}
                 </td>
-                <td className="px-4 py-3 text-text-muted truncate max-w-[250px]">
+                <td className="px-4 py-3 text-text-muted truncate max-w-[220px]">
                   {doc.file_path}
                 </td>
                 <td className="px-4 py-3">
@@ -92,7 +103,14 @@ export default function DocumentsPage() {
                     {vaultNameMap[doc.vault_id] || doc.vault_id.slice(0, 8)}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-text-muted">{doc.product}</td>
+                <td className="px-4 py-3 text-text-muted truncate max-w-[120px]">{doc.product}</td>
+                <td className="px-4 py-3">
+                  {doc.content_type && (
+                    <span className="text-xs bg-surface-tertiary text-text-secondary px-2 py-0.5 rounded-md">
+                      {doc.content_type}
+                    </span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-text-muted">#{doc.chunk_index}</td>
               </tr>
             ))}
@@ -104,17 +122,9 @@ export default function DocumentsPage() {
         )}
       </div>
 
-      {expandedDoc && (
-        <DocumentDetail
-          document={expandedDoc}
-          vaultName={vaultNameMap[expandedDoc.vault_id]}
-          onClose={() => setExpandedDoc(null)}
-        />
-      )}
-
       <div className="flex justify-between mt-4">
         <button
-          onClick={() => setOffset(Math.max(0, offset - limit))}
+          onClick={() => { setOffset(Math.max(0, offset - limit)); setSelectedDoc(null); }}
           disabled={offset === 0}
           className="px-4 py-2 text-sm bg-surface-secondary border border-border-primary text-text-secondary rounded-lg disabled:opacity-50 hover:bg-surface-hover"
         >
@@ -124,13 +134,22 @@ export default function DocumentsPage() {
           Showing {offset + 1}–{offset + docs.length}
         </span>
         <button
-          onClick={() => setOffset(offset + limit)}
+          onClick={() => { setOffset(offset + limit); setSelectedDoc(null); }}
           disabled={docs.length < limit}
           className="px-4 py-2 text-sm bg-surface-secondary border border-border-primary text-text-secondary rounded-lg disabled:opacity-50 hover:bg-surface-hover"
         >
           Next
         </button>
       </div>
+
+      {selectedDoc && (
+        <DocumentPanel
+          document={selectedDoc}
+          vaultName={vaultNameMap[selectedDoc.vault_id]}
+          onClose={() => setSelectedDoc(null)}
+          onClassified={loadDocs}
+        />
+      )}
     </div>
   );
 }

@@ -171,7 +171,7 @@ export default function VaultDetailPanel({ vault, onClose, onUpdated, onDeleted 
                     className={fieldClass}
                   />
                 </div>
-                {vault.source_type === "git" && (
+                {(vault.source_type === "git" || vault.source_type === "github") && (
                   <div>
                     <label className="block text-sm font-medium text-text-secondary mb-1">Branch</label>
                     <input
@@ -248,13 +248,13 @@ export default function VaultDetailPanel({ vault, onClose, onUpdated, onDeleted 
               >
                 {vault.enabled ? "Disable" : "Enable"}
               </button>
-              {vault.source_type === "git" && (
+              {vault.source_type !== "manual" && (
                 <button
                   onClick={handleIndex}
                   disabled={status?.indexing_in_progress}
                   className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-lg hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {status?.indexing_in_progress ? "Indexing..." : "Trigger Re-index"}
+                  {status?.indexing_in_progress ? "Indexing…" : "Trigger Re-index"}
                 </button>
               )}
               <button

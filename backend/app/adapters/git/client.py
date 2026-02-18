@@ -10,6 +10,19 @@ logger = logging.getLogger(__name__)
 
 
 class GitClient:
+    async def clone_or_pull_with_token(
+        self, repo_url: str, target_dir: str, branch: str, token: str
+    ) -> str:
+        """Clone or pull a GitHub HTTPS repo, injecting a PAT as credentials."""
+        if repo_url.startswith("https://"):
+            # Embed token: https://x-access-token:{token}@github.com/...
+            credentialed_url = repo_url.replace(
+                "https://", f"https://x-access-token:{token}@", 1
+            )
+        else:
+            credentialed_url = repo_url
+        return await self.clone_or_pull(credentialed_url, target_dir, branch)
+
     async def clone_or_pull(
         self, repo_url: str, target_dir: str, branch: str = "main"
     ) -> str:

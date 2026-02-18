@@ -3,19 +3,31 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
+from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field, model_validator
 
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.application.vault_service import VaultService
+from app.config import settings
 from app.domain.entities import MetadataExtraction, SourceType, Vault
 from app.workers.indexing_worker import is_vault_indexing, start_indexing_task
 
 from .dependencies import get_job_repo, get_vault_service
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/vaults")
+
+_REPO_REQUIRED_TYPES = {"git", "github"}
+_UPLOAD_ALLOWED_SUFFIXES = {
+    ".md", ".txt", ".pdf", ".docx", ".doc",
+    ".html", ".htm", ".adoc", ".csv", ".pptx", ".xlsx",
+}
 
 
 class CreateVaultRequest(BaseModel):
@@ -29,11 +41,12 @@ class CreateVaultRequest(BaseModel):
     version_aware: bool = False
     metadata_extraction: str = "none"
     docs_base_url: str | None = None
+    github_token: str | None = None
 
     @model_validator(mode="after")
-    def _validate_repo_url(self) -> "CreateVaultRequest":
-        if self.source_type == "git" and not self.repo_url:
-            raise ValueError("repo_url is required for git-type vaults")
+    def _validate_source(self) -> "CreateVaultRequest":
+        if self.source_type in _REPO_REQUIRED_TYPES and not self.repo_url:
+            raise ValueError(f"repo_url is required for {self.source_type}-type vaults")
         return self
 
 
@@ -48,6 +61,7 @@ class UpdateVaultRequest(BaseModel):
     metadata_extraction: str | None = None
     enabled: bool | None = None
     docs_base_url: str | None = None
+    github_token: str | None = None
 
 
 class VaultResponse(BaseModel):
@@ -63,6 +77,7 @@ class VaultResponse(BaseModel):
     metadata_extraction: str
     enabled: bool
     docs_base_url: str | None
+    github_token_set: bool
     created_at: str
     updated_at: str
 
@@ -86,6 +101,7 @@ def _vault_to_response(vault: Vault) -> VaultResponse:
         metadata_extraction=vault.metadata_extraction.value,
         enabled=vault.enabled,
         docs_base_url=vault.docs_base_url,
+        github_token_set=bool(vault.github_token),
         created_at=vault.created_at.isoformat(),
         updated_at=vault.updated_at.isoformat(),
     )
@@ -116,6 +132,7 @@ async def create_vault(
         version_aware=request.version_aware,
         metadata_extraction=MetadataExtraction(request.metadata_extraction),
         docs_base_url=request.docs_base_url,
+        github_token=request.github_token or None,
     )
     created = await service.register_vault(vault)
     return _vault_to_response(created)
@@ -179,6 +196,9 @@ async def update_vault(
         )
     if "source_type" in updates:
         updates["source_type"] = SourceType(updates["source_type"])
+    # Empty string means "clear the token"
+    if "github_token" in updates and updates["github_token"] == "":
+        updates["github_token"] = None
     vault = await service.update_vault(vault_id, **updates)
     return _vault_to_response(vault)
 
@@ -229,3 +249,107 @@ async def resume_indexing(
         "message": "Indexing resumed",
         "vault_id": str(vault_id),
     }
+
+
+@router.post("/{vault_id}/upload", status_code=200)
+async def upload_documents(
+    vault_id: UUID,
+    files: list[UploadFile] = File(...),
+    product: str = Form(""),
+    capability: str = Form(""),
+    platform: str = Form(""),
+    content_type: str = Form(""),
+    auto_index: bool = Form(False),
+    service: VaultService = Depends(get_vault_service),
+):
+    """Upload documents to an upload-type vault.
+
+    Files are written into the vault's cache directory so the indexing
+    pipeline can discover and process them on the next index run.
+    Optional classification fields (product, capability, platform, content_type)
+    are saved as sidecar .classify.json files for the indexer to pick up.
+    Set auto_index=true to trigger indexing immediately after upload.
+    """
+    vault = await service.get_vault(vault_id)
+
+    if vault.source_type != SourceType.UPLOAD:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Vault '{vault.name}' is not an upload-type vault (source_type={vault.source_type.value})",
+        )
+
+    upload_dir = Path(settings.REPO_CACHE_DIR) / vault.name
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    classification = {
+        "product": product.strip(),
+        "capability": capability.strip(),
+        "platform": platform.strip(),
+        "content_type": content_type.strip(),
+    }
+    has_classification = any(classification.values())
+
+    uploaded: list[dict] = []
+    skipped: list[str] = []
+
+    for file in files:
+        filename = file.filename or "unknown"
+        suffix = Path(filename).suffix.lower()
+
+        if suffix not in _UPLOAD_ALLOWED_SUFFIXES:
+            skipped.append(filename)
+            logger.warning("Rejected upload file with unsupported suffix: %s", filename)
+            continue
+
+        dest = upload_dir / filename
+        content = await file.read()
+        dest.write_bytes(content)
+        uploaded.append({"filename": filename, "size": len(content)})
+        logger.info("Uploaded file to vault=%s path=%s size=%d", vault.name, dest, len(content))
+
+        if has_classification:
+            sidecar = upload_dir / (Path(filename).stem + ".classify.json")
+            sidecar.write_text(json.dumps(classification, ensure_ascii=False))
+
+    if auto_index and uploaded and not is_vault_indexing(vault_id):
+        asyncio.create_task(start_indexing_task(vault_id, resume=False))
+        logger.info("Auto-triggered indexing for vault=%s after upload", vault.name)
+
+    return {
+        "vault_id": str(vault_id),
+        "vault_name": vault.name,
+        "uploaded": uploaded,
+        "skipped": skipped,
+        "upload_dir": str(upload_dir),
+        "auto_index_triggered": auto_index and bool(uploaded),
+    }
+
+
+@router.get("/{vault_id}/uploads")
+async def list_uploads(
+    vault_id: UUID,
+    service: VaultService = Depends(get_vault_service),
+):
+    """List files currently in the upload directory of an upload-type vault."""
+    vault = await service.get_vault(vault_id)
+
+    if vault.source_type != SourceType.UPLOAD:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Vault '{vault.name}' is not an upload-type vault",
+        )
+
+    upload_dir = Path(settings.REPO_CACHE_DIR) / vault.name
+    if not upload_dir.exists():
+        return {"vault_id": str(vault_id), "files": [], "total": 0}
+
+    files = [
+        {
+            "filename": f.name,
+            "size": f.stat().st_size,
+            "suffix": f.suffix.lower(),
+        }
+        for f in sorted(upload_dir.iterdir())
+        if f.is_file()
+    ]
+    return {"vault_id": str(vault_id), "files": files, "total": len(files)}

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import gc
+import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
-from app.domain.entities import Document, IndexingJob, IndexingStatus, Vault
+from app.domain.entities import Document, IndexingJob, IndexingStatus, MetadataExtraction, Vault
 from app.domain.exceptions import IndexingAlreadyRunning, VaultNotFound
 from app.domain.protocols import (
     DocProcessorPort,
@@ -18,6 +19,7 @@ from app.domain.protocols import (
     IndexingJobRepository,
     VaultRepository,
 )
+from .classification_service import ClassificationService
 from .file_discovery import FileDiscovery
 
 logger = logging.getLogger(__name__)
@@ -36,7 +38,8 @@ class IndexingService:
         job_repo: IndexingJobRepository,
         file_discovery: FileDiscovery,
         repo_cache_dir: str = "/data/repo-cache",
-        session = None,
+        session=None,
+        classification_service: ClassificationService | None = None,
     ) -> None:
         self._git = git
         self._processor = processor
@@ -47,6 +50,7 @@ class IndexingService:
         self._file_discovery = file_discovery
         self._repo_cache_dir = repo_cache_dir
         self._session = session
+        self._classification_service = classification_service
 
     # ------------------------------------------------------------------
     # Full index
@@ -69,14 +73,38 @@ class IndexingService:
         try:
             cache_dir = str(Path(self._repo_cache_dir) / vault.name)
             cache_path = Path(cache_dir)
-            
-            # Skip git operations - expect user to manually clone
-            if not cache_path.exists():
-                raise RuntimeError(
-                    f"Repository not found at {cache_dir}. "
-                    f"Please manually clone the repository to this location before indexing."
-                )
-            
+
+            # GitHub vaults: auto-clone or pull from GitHub using HTTPS + optional token
+            if vault.source_type.value == "github" and vault.repo_url:
+                try:
+                    if vault.github_token:
+                        await self._git.clone_or_pull_with_token(
+                            vault.repo_url, cache_dir, vault.branch, vault.github_token
+                        )
+                    else:
+                        await self._git.clone_or_pull(vault.repo_url, cache_dir, vault.branch)
+                except Exception as exc:
+                    raise RuntimeError(
+                        f"Failed to clone/pull GitHub repo '{vault.repo_url}': {exc}"
+                    ) from exc
+
+            # Upload vaults: ensure directory exists; files arrive via the upload endpoint
+            elif vault.source_type.value == "upload":
+                cache_path.mkdir(parents=True, exist_ok=True)
+                if not any(f for f in cache_path.iterdir() if f.is_file()):
+                    raise RuntimeError(
+                        f"No files found in upload directory for vault '{vault.name}'. "
+                        f"Please upload documents first via POST /api/vaults/{vault.id}/upload"
+                    )
+
+            # Generic git / local vaults: expect directory to already exist
+            else:
+                if not cache_path.exists():
+                    raise RuntimeError(
+                        f"Repository not found at {cache_dir}. "
+                        f"Please manually clone the repository to this location before indexing."
+                    )
+
             # Try to get commit SHA if it's a git repo, otherwise use timestamp
             if (cache_path / ".git").exists():
                 try:
@@ -85,7 +113,7 @@ class IndexingService:
                     commit_sha = datetime.now(UTC).isoformat()
             else:
                 commit_sha = datetime.now(UTC).isoformat()
-            
+
             job.commit_sha = commit_sha
 
             indexable = await self._discover_files(vault, cache_dir)
@@ -166,14 +194,26 @@ class IndexingService:
         try:
             cache_dir = str(Path(self._repo_cache_dir) / vault.name)
             cache_path = Path(cache_dir)
-            
-            # Skip git operations - expect user to manually update
-            if not cache_path.exists():
+
+            # GitHub vaults: pull latest changes before incremental diff
+            if vault.source_type.value == "github" and vault.repo_url:
+                try:
+                    if vault.github_token:
+                        await self._git.clone_or_pull_with_token(
+                            vault.repo_url, cache_dir, vault.branch, vault.github_token
+                        )
+                    else:
+                        await self._git.clone_or_pull(vault.repo_url, cache_dir, vault.branch)
+                except Exception as exc:
+                    raise RuntimeError(
+                        f"Failed to pull GitHub repo '{vault.repo_url}': {exc}"
+                    ) from exc
+            elif not cache_path.exists():
                 raise RuntimeError(
                     f"Repository not found at {cache_dir}. "
                     f"Please manually clone the repository to this location before indexing."
                 )
-            
+
             # Try to get commit SHA if it's a git repo, otherwise use timestamp
             if (cache_path / ".git").exists():
                 try:
@@ -339,13 +379,50 @@ class IndexingService:
                 # Update job to show current file being processed
                 job.current_file = file_path
                 await self._job_repo.update(job)
-                
+
                 metadata = self._file_discovery.extract_metadata(
                     file_path, vault.metadata_extraction, cache_dir, vault.docs_base_url
                 )
                 chunks = self._processor.process_file(file_path)
                 if not chunks:
                     continue
+
+                # Apply sidecar classification override (from upload-time metadata)
+                sidecar = Path(file_path).parent / (Path(file_path).stem + ".classify.json")
+                if sidecar.is_file():
+                    try:
+                        sidecar_data = json.loads(sidecar.read_text(encoding="utf-8"))
+                        for key in ("product", "capability", "platform", "content_type"):
+                            val = sidecar_data.get(key, "")
+                            if val:
+                                metadata[key] = val
+                    except Exception:
+                        logger.debug("Could not read sidecar for %s", file_path)
+
+                # AI classification: fill empty fields when strategy == "ai"
+                if (
+                    vault.metadata_extraction == MetadataExtraction.AI
+                    and self._classification_service
+                    and not any(metadata.get(k) for k in ("product", "capability", "content_type"))
+                ):
+                    title = chunks[0].heading or Path(file_path).stem
+                    first_content = chunks[0].text[:800] if chunks else ""
+                    try:
+                        ai_result = await self._classification_service.classify_document(
+                            title=title,
+                            content_snippet=first_content,
+                            file_path=file_path,
+                        )
+                        for key, val in {
+                            "product": ai_result.product,
+                            "capability": ai_result.capability,
+                            "platform": ai_result.platform,
+                            "content_type": ai_result.content_type,
+                        }.items():
+                            if val and not metadata.get(key):
+                                metadata[key] = val
+                    except Exception:
+                        logger.warning("AI classification failed for %s", file_path, exc_info=True)
 
                 # Process chunks in smaller groups to reduce memory usage
                 MAX_CHUNKS_PER_FILE = 50

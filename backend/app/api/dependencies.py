@@ -15,6 +15,7 @@ from app.adapters.persistence.database import get_session
 from app.adapters.persistence.document_repo import DocumentRepositoryPG
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.adapters.persistence.vault_repo import VaultRepositoryPG
+from app.application.classification_service import ClassificationService
 from app.application.document_service import DocumentService
 from app.application.file_discovery import FileDiscovery
 from app.application.indexing_service import IndexingService
@@ -97,6 +98,15 @@ def get_knowledge_service(
     )
 
 
+def get_classification_service() -> ClassificationService:
+    return ClassificationService(
+        endpoint=settings.AZURE_OPENAI_ENDPOINT,
+        api_key=settings.AZURE_OPENAI_API_KEY,
+        api_version=settings.CLASSIFICATION_API_VERSION,
+        deployment=settings.CLASSIFICATION_DEPLOYMENT,
+    )
+
+
 def get_memory_service() -> MemoryService:
     client = get_mem0_client()
     if client is not None:
@@ -114,6 +124,7 @@ def get_indexing_service(
     vault_repo: VaultRepositoryPG = Depends(get_vault_repo),
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
     file_discovery: FileDiscovery = Depends(get_file_discovery),
+    classification_service: ClassificationService = Depends(get_classification_service),
 ) -> IndexingService:
     return IndexingService(
         git=git,
@@ -124,4 +135,5 @@ def get_indexing_service(
         job_repo=job_repo,
         file_discovery=file_discovery,
         repo_cache_dir=settings.REPO_CACHE_DIR,
+        classification_service=classification_service,
     )

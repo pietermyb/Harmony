@@ -1,5 +1,8 @@
 import type {
   AddMemoryRequest,
+  ClassificationResult,
+  ClassifyDocumentRequest,
+  ClassifyRequest,
   CreateVaultRequest,
   DocumentItem,
   DocumentStats,
@@ -12,8 +15,10 @@ import type {
   SearchFacets,
   SearchResponse,
   SuggestItem,
+  UploadResult,
   Vault,
   VaultStatusResponse,
+  VaultUploadListing,
 } from "./types";
 
 const BASE = "/api";
@@ -48,6 +53,27 @@ export const api = {
     request<void>(`/vaults/${id}`, { method: "DELETE" }),
   triggerIndex: (vaultId: string) =>
     request<{ message: string }>(`/vaults/${vaultId}/index`, { method: "POST" }),
+  uploadDocuments: (
+    vaultId: string,
+    files: File[],
+    classification?: { product?: string; capability?: string; platform?: string; content_type?: string },
+    autoIndex = false,
+  ) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    if (classification?.product) form.append("product", classification.product);
+    if (classification?.capability) form.append("capability", classification.capability);
+    if (classification?.platform) form.append("platform", classification.platform);
+    if (classification?.content_type) form.append("content_type", classification.content_type);
+    form.append("auto_index", String(autoIndex));
+    return fetch(`${BASE}/vaults/${vaultId}/upload`, { method: "POST", body: form })
+      .then((res) => {
+        if (!res.ok) return res.text().then((t) => Promise.reject(new Error(`${res.status}: ${t}`)));
+        return res.json() as Promise<UploadResult>;
+      });
+  },
+  listUploads: (vaultId: string) =>
+    request<VaultUploadListing>(`/vaults/${vaultId}/uploads`),
 
   // Search
   search: (query: string, topK = 10, vaultIds?: string[], filters?: Record<string, string[]>, userId?: string) =>
@@ -116,6 +142,15 @@ export const api = {
       { method: "DELETE" },
     ),
   getMemoryStats: () => request<MemoryStatsResponse>("/memory/stats"),
+
+  // Classification
+  classifyDocument: (data: ClassifyRequest) =>
+    request<ClassificationResult>("/classify", { method: "POST", body: JSON.stringify(data) }),
+  updateDocumentClassification: (documentId: string, data: ClassifyDocumentRequest) =>
+    request<{ updated_chunks: number; vault_id: string; file_path: string }>(
+      `/documents/${documentId}/classify`,
+      { method: "PUT", body: JSON.stringify(data) },
+    ),
 
   // Graph
   getGraphRelationships: (vaultId?: string, relationshipType = "all", limit = 500) => {

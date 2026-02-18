@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, distinct, func, select
+from sqlalchemy import delete, distinct, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities import Document
@@ -234,6 +234,79 @@ class DocumentRepositoryPG:
                 "file_path": row[0],
                 "product": row[1],
                 "chunk_count": row[2],
+            }
+            for row in result.all()
+        ]
+
+    async def update_classification_by_file(
+        self,
+        vault_id: UUID,
+        file_path: str,
+        product: str = "",
+        capability: str = "",
+        platform: str = "",
+        content_type: str = "",
+    ) -> int:
+        """Update classification fields for all chunks of a given file."""
+        stmt = (
+            update(DocumentModel)
+            .where(
+                DocumentModel.vault_id == vault_id,
+                DocumentModel.file_path == file_path,
+            )
+            .values(
+                product=product,
+                capability=capability,
+                platform=platform,
+                content_type=content_type,
+            )
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[return-value]
+
+    async def list_distinct_files(
+        self,
+        vault_id: UUID | None = None,
+        limit: int = 1000,
+    ) -> list[dict]:
+        """Return one row per distinct file_path with aggregated metadata."""
+        stmt = (
+            select(
+                DocumentModel.file_path,
+                DocumentModel.vault_id,
+                DocumentModel.product,
+                DocumentModel.capability,
+                DocumentModel.platform,
+                DocumentModel.content_type,
+                DocumentModel.title,
+                func.count(DocumentModel.id).label("chunk_count"),
+            )
+            .group_by(
+                DocumentModel.file_path,
+                DocumentModel.vault_id,
+                DocumentModel.product,
+                DocumentModel.capability,
+                DocumentModel.platform,
+                DocumentModel.content_type,
+                DocumentModel.title,
+            )
+            .order_by(DocumentModel.file_path)
+            .limit(limit)
+        )
+        if vault_id:
+            stmt = stmt.where(DocumentModel.vault_id == vault_id)
+        result = await self._session.execute(stmt)
+        return [
+            {
+                "file_path": row.file_path,
+                "vault_id": str(row.vault_id),
+                "product": row.product or "",
+                "capability": row.capability or "",
+                "platform": row.platform or "",
+                "content_type": row.content_type or "",
+                "title": row.title or "",
+                "chunk_count": row.chunk_count,
             }
             for row in result.all()
         ]

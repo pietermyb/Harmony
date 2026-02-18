@@ -20,7 +20,10 @@ _ADOC_ATTRIBUTE_RE = re.compile(r"^:[a-zA-Z_][\w-]*:.*$", re.MULTILINE)
 _ADOC_IFDEF_RE = re.compile(r"^(?:ifdef|ifndef|ifeval|endif)::.*$", re.MULTILINE)
 _ADOC_INCLUDE_RE = re.compile(r"^include::(.+?)\[.*\]$", re.MULTILINE)
 
-SUPPORTED_SUFFIXES = {".adoc", ".html", ".htm", ".md", ".pdf"}
+SUPPORTED_SUFFIXES = {
+    ".adoc", ".html", ".htm", ".md", ".pdf",
+    ".txt", ".docx", ".doc", ".csv", ".pptx", ".xlsx",
+}
 
 
 class DoclingProcessor:

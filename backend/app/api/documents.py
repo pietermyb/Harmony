@@ -5,13 +5,14 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.adapters.persistence.document_repo import DocumentRepositoryPG
 from app.application.document_service import DocumentService
 from app.domain.entities import Document
 
-from .dependencies import get_document_service
+from .dependencies import get_document_repo, get_document_service
 
 router = APIRouter(prefix="/documents")
 
@@ -86,3 +87,37 @@ async def delete_document(
     service: DocumentService = Depends(get_document_service),
 ):
     await service.delete_document(document_id)
+
+
+class ClassifyRequest(BaseModel):
+    product: str = ""
+    capability: str = ""
+    platform: str = ""
+    content_type: str = ""
+
+
+@router.put("/{document_id}/classify")
+async def classify_document(
+    document_id: UUID,
+    request: ClassifyRequest,
+    service: DocumentService = Depends(get_document_service),
+    doc_repo: DocumentRepositoryPG = Depends(get_document_repo),
+):
+    """Update classification for all chunks of the same file as this document."""
+    doc = await service.get_document(document_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    updated = await doc_repo.update_classification_by_file(
+        vault_id=doc.vault_id,
+        file_path=doc.file_path,
+        product=request.product,
+        capability=request.capability,
+        platform=request.platform,
+        content_type=request.content_type,
+    )
+    return {
+        "updated_chunks": updated,
+        "vault_id": str(doc.vault_id),
+        "file_path": doc.file_path,
+    }

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     AZURE_OPENAI_API_VERSION: str = "2023-05-15"
     EMBEDDING_DEPLOYMENT: str = "text-embedding-3-small"
     EMBEDDING_DIM: int = 1536
+    CLASSIFICATION_DEPLOYMENT: str = "gpt-4o-mini"
+    CLASSIFICATION_API_VERSION: str = "2024-12-01-preview"
 
     # mem0 memory layer
     MEM0_ENABLED: bool = False

@@ -60,6 +60,7 @@ class VaultRepositoryPG:
                 metadata_extraction=vault.metadata_extraction.value,
                 enabled=vault.enabled,
                 docs_base_url=vault.docs_base_url,
+                github_token=vault.github_token,
             )
         )
         await self._session.flush()
@@ -84,6 +85,7 @@ def _to_model(vault: Vault) -> VaultModel:
         metadata_extraction=vault.metadata_extraction.value,
         enabled=vault.enabled,
         docs_base_url=vault.docs_base_url,
+        github_token=vault.github_token,
     )
 
 
@@ -101,6 +103,7 @@ def _to_entity(model: VaultModel) -> Vault:
         metadata_extraction=MetadataExtraction(model.metadata_extraction),
         enabled=model.enabled,
         docs_base_url=model.docs_base_url,
+        github_token=model.github_token,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )

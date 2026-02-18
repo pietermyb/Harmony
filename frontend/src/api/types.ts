@@ -1,15 +1,19 @@
+export type VaultSourceType = "git" | "github" | "upload" | "local" | "manual";
+
 export interface Vault {
   id: string;
   name: string;
   description: string;
-  source_type: "git" | "local" | "manual";
+  source_type: VaultSourceType;
   repo_url: string | null;
   branch: string;
   file_extensions: string[];
   exclude_patterns: string[];
   version_aware: boolean;
-  metadata_extraction: "path_based" | "frontmatter" | "none";
+  metadata_extraction: "path_based" | "frontmatter" | "none" | "ai";
   enabled: boolean;
+  docs_base_url: string | null;
+  github_token_set: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -35,13 +39,34 @@ export interface VaultStatusResponse {
 export interface CreateVaultRequest {
   name: string;
   description?: string;
-  source_type?: string;
+  source_type?: VaultSourceType;
   repo_url?: string;
   branch?: string;
   file_extensions?: string[];
   exclude_patterns?: string[];
   version_aware?: boolean;
   metadata_extraction?: string;
+  docs_base_url?: string;
+  github_token?: string;
+}
+
+export interface UploadedFile {
+  filename: string;
+  size: number;
+}
+
+export interface UploadResult {
+  vault_id: string;
+  vault_name: string;
+  uploaded: UploadedFile[];
+  skipped: string[];
+  upload_dir: string;
+}
+
+export interface VaultUploadListing {
+  vault_id: string;
+  files: Array<{ filename: string; size: number; suffix: string }>;
+  total: number;
 }
 
 export interface SearchResult {
@@ -170,7 +195,7 @@ export interface MemoryContext {
 export interface GraphNode {
   id: string;
   label: string;
-  type: "product" | "capability" | "platform" | "file" | "folder";
+  type: "product" | "capability" | "platform" | "file" | "folder" | "vault" | "content_type" | "document";
   count?: number;
   product?: string;
   full_path?: string;
@@ -179,7 +204,7 @@ export interface GraphNode {
 export interface GraphEdge {
   from: string;
   to: string;
-  type: "has_capability" | "supports_platform" | "contains" | "related";
+  type: "has_capability" | "supports_platform" | "contains" | "related" | "has_content_type";
 }
 
 export interface GraphRelationships {
@@ -199,4 +224,28 @@ export interface GraphStats {
   capabilities: string[];
   platforms: string[];
   content_types: string[];
+  vault_names: string[];
+}
+
+// Classification
+export interface ClassificationResult {
+  product: string;
+  capability: string;
+  platform: string;
+  content_type: string;
+  source: "llm" | "heuristic";
+  confidence: number;
+}
+
+export interface ClassifyRequest {
+  title: string;
+  content?: string;
+  file_path?: string;
+}
+
+export interface ClassifyDocumentRequest {
+  product: string;
+  capability: string;
+  platform: string;
+  content_type: string;
 }

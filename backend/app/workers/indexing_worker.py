@@ -58,6 +58,7 @@ def _build_indexing_service(session):
     from app.adapters.persistence.document_repo import DocumentRepositoryPG
     from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
     from app.adapters.persistence.vault_repo import VaultRepositoryPG
+    from app.application.classification_service import ClassificationService
     from app.application.file_discovery import FileDiscovery
     from app.application.indexing_service import IndexingService
     from app.config import settings
@@ -77,4 +78,10 @@ def _build_indexing_service(session):
         file_discovery=FileDiscovery(),
         repo_cache_dir=settings.REPO_CACHE_DIR,
         session=session,
+        classification_service=ClassificationService(
+            endpoint=settings.AZURE_OPENAI_ENDPOINT,
+            api_key=settings.AZURE_OPENAI_API_KEY,
+            api_version=settings.CLASSIFICATION_API_VERSION,
+            deployment=settings.CLASSIFICATION_DEPLOYMENT,
+        ),
     )
