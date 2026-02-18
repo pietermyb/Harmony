@@ -26,34 +26,36 @@ async def start_indexing_task(vault_id: UUID) -> None:
             return
         _running_vaults.add(vault_id)
 
-    try:
-        service = _build_indexing_service()
-        await service.run_full_index(vault_id)
-    except Exception:
-        logger.exception("Indexing task failed for vault %s", vault_id)
-    finally:
-        async with _lock:
-            _running_vaults.discard(vault_id)
+    from app.adapters.persistence.database import async_session_factory
+
+    async with async_session_factory() as session:
+        try:
+            service = _build_indexing_service(session)
+            await service.run_full_index(vault_id)
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            logger.exception("Indexing task failed for vault %s", vault_id)
+        finally:
+            async with _lock:
+                _running_vaults.discard(vault_id)
 
 
 def is_vault_indexing(vault_id: UUID) -> bool:
     return vault_id in _running_vaults
 
 
-def _build_indexing_service():
-    """Build an IndexingService with fresh adapter instances (own DB session)."""
+def _build_indexing_service(session):
+    """Build an IndexingService with fresh adapter instances using the provided session."""
     from app.adapters.docling.processor import DoclingProcessor
     from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder
     from app.adapters.git.client import GitClient
-    from app.adapters.persistence.database import async_session_factory
     from app.adapters.persistence.document_repo import DocumentRepositoryPG
     from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
     from app.adapters.persistence.vault_repo import VaultRepositoryPG
     from app.application.file_discovery import FileDiscovery
     from app.application.indexing_service import IndexingService
     from app.config import settings
-
-    session = async_session_factory()
 
     return IndexingService(
         git=GitClient(),

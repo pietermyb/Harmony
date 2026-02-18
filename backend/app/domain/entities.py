@@ -76,6 +76,7 @@ class IndexingJob:
     commit_sha: str = ""
     documents_processed: int = 0
     files_total: int = 0
+    current_file: str = ""
     error_message: str = ""
     id: UUID = field(default_factory=uuid4)
     started_at: datetime = field(default_factory=_utcnow)

@@ -27,6 +27,7 @@ export interface VaultStatusResponse {
     completed_at: string | null;
     documents_processed: number;
     files_total: number;
+    current_file: string;
     error_message: string;
   } | null;
 }
@@ -111,6 +112,7 @@ export interface IndexingJob {
   completed_at: string | null;
   documents_processed: number;
   files_total: number;
+  current_file: string;
   error_message: string;
 }
 

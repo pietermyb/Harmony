@@ -28,6 +28,7 @@ async def indexing_status(
             "completed_at": (j.completed_at.isoformat() if j.completed_at else None),
             "documents_processed": j.documents_processed,
             "files_total": j.files_total,
+            "current_file": j.current_file,
             "error_message": j.error_message,
         }
         for j in jobs
@@ -52,6 +53,7 @@ async def list_jobs(
             "completed_at": (j.completed_at.isoformat() if j.completed_at else None),
             "documents_processed": j.documents_processed,
             "files_total": j.files_total,
+            "current_file": j.current_file,
             "error_message": j.error_message,
         }
         for j in jobs

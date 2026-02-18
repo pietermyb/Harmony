@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -23,6 +23,11 @@ from app.config import settings
 from .database import Base
 
 
+def _utcnow():
+    """Return current UTC time with timezone info."""
+    return datetime.now(UTC)
+
+
 class VaultModel(Base):
     __tablename__ = "vaults"
 
@@ -39,9 +44,9 @@ class VaultModel(Base):
     version_aware: Mapped[bool] = mapped_column(Boolean, default=False)
     metadata_extraction: Mapped[str] = mapped_column(String(50), default="none")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
     )
 
     documents: Mapped[list[DocumentModel]] = relationship(
@@ -83,9 +88,9 @@ class DocumentModel(Base):
         Vector(settings.EMBEDDING_DIM), nullable=True
     )
 
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
     )
 
     vault: Mapped[VaultModel] = relationship(back_populates="documents")
@@ -102,10 +107,11 @@ class IndexingJobModel(Base):
     )
     status: Mapped[str] = mapped_column(String(20), default="pending")
     commit_sha: Mapped[str] = mapped_column(String(40), default="")
-    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     documents_processed: Mapped[int] = mapped_column(Integer, default=0)
     files_total: Mapped[int] = mapped_column(Integer, default=0)
+    current_file: Mapped[str] = mapped_column(Text, default="")
     error_message: Mapped[str] = mapped_column(Text, default="")
 
     vault: Mapped[VaultModel] = relationship(back_populates="indexing_jobs")

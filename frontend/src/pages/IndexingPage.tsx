@@ -151,8 +151,7 @@ export default function IndexingPage() {
               <th className="text-left px-4 py-3 font-medium text-text-muted">Status</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Vault</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Started</th>
-              <th className="text-left px-4 py-3 font-medium text-text-muted">Docs</th>
-              <th className="text-left px-4 py-3 font-medium text-text-muted">Files</th>
+              <th className="text-left px-4 py-3 font-medium text-text-muted">Progress</th>
               <th className="text-left px-4 py-3 font-medium text-text-muted">Commit</th>
             </tr>
           </thead>
@@ -170,8 +169,38 @@ export default function IndexingPage() {
                 <td className="px-4 py-3 text-text-muted">
                   {job.started_at ? new Date(job.started_at).toLocaleString() : "-"}
                 </td>
-                <td className="px-4 py-3 text-text-muted">{job.documents_processed}</td>
-                <td className="px-4 py-3 text-text-muted">{job.files_total}</td>
+                <td className="px-4 py-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-text-muted">
+                      <span>{job.documents_processed} docs</span>
+                      {job.files_total > 0 && (
+                        <>
+                          <span className="text-text-tertiary">•</span>
+                          <span>{job.files_total} files</span>
+                        </>
+                      )}
+                    </div>
+                    {job.status === "running" && job.files_total > 0 && (
+                      <div className="w-full bg-surface-tertiary rounded-full h-1.5">
+                        <div 
+                          className="bg-accent h-1.5 rounded-full transition-all duration-300"
+                          style={{ width: `${Math.min(100, (job.documents_processed / job.files_total) * 100)}%` }}
+                        />
+                      </div>
+                    )}
+                    {job.current_file && job.status === "running" && (
+                      <div className="flex items-center gap-1 text-xs text-accent">
+                        <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span className="truncate max-w-md" title={job.current_file}>
+                          {job.current_file.split('/').pop()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </td>
                 <td className="px-4 py-3 text-text-muted font-mono text-xs">
                   {job.commit_sha ? job.commit_sha.slice(0, 7) : "-"}
                 </td>

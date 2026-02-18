@@ -58,9 +58,24 @@ class IndexingService:
 
         try:
             cache_dir = str(Path(self._repo_cache_dir) / vault.name)
-            commit_sha = await self._git.clone_or_pull(
-                vault.repo_url or "", cache_dir, vault.branch
-            )
+            cache_path = Path(cache_dir)
+            
+            # Skip git operations - expect user to manually clone
+            if not cache_path.exists():
+                raise RuntimeError(
+                    f"Repository not found at {cache_dir}. "
+                    f"Please manually clone the repository to this location before indexing."
+                )
+            
+            # Try to get commit SHA if it's a git repo, otherwise use timestamp
+            if (cache_path / ".git").exists():
+                try:
+                    commit_sha = await self._git.get_last_commit_hash(cache_dir)
+                except Exception:
+                    commit_sha = datetime.now(UTC).isoformat()
+            else:
+                commit_sha = datetime.now(UTC).isoformat()
+            
             job.commit_sha = commit_sha
 
             indexable = await self._discover_files(vault, cache_dir)
@@ -73,6 +88,7 @@ class IndexingService:
             job = await self._index_files(indexable, vault, cache_dir, job)
 
             job.status = IndexingStatus.COMPLETED
+            job.current_file = ""
             job.completed_at = datetime.now(UTC)
             logger.info(
                 "Indexing complete vault=%s docs=%d",
@@ -82,6 +98,7 @@ class IndexingService:
 
         except Exception as exc:
             job.status = IndexingStatus.FAILED
+            job.current_file = ""
             job.error_message = str(exc)
             job.completed_at = datetime.now(UTC)
             logger.exception("Indexing failed vault=%s", vault.name)
@@ -117,9 +134,24 @@ class IndexingService:
 
         try:
             cache_dir = str(Path(self._repo_cache_dir) / vault.name)
-            commit_sha = await self._git.clone_or_pull(
-                vault.repo_url or "", cache_dir, vault.branch
-            )
+            cache_path = Path(cache_dir)
+            
+            # Skip git operations - expect user to manually update
+            if not cache_path.exists():
+                raise RuntimeError(
+                    f"Repository not found at {cache_dir}. "
+                    f"Please manually clone the repository to this location before indexing."
+                )
+            
+            # Try to get commit SHA if it's a git repo, otherwise use timestamp
+            if (cache_path / ".git").exists():
+                try:
+                    commit_sha = await self._git.get_last_commit_hash(cache_dir)
+                except Exception:
+                    commit_sha = datetime.now(UTC).isoformat()
+            else:
+                commit_sha = datetime.now(UTC).isoformat()
+            
             job.commit_sha = commit_sha
 
             if commit_sha == last_sha:
@@ -129,9 +161,20 @@ class IndexingService:
                 await self._job_repo.update(job)
                 return job
 
-            changed = await self._git.get_changed_files(
-                cache_dir, last_sha, vault.file_extensions
-            )
+            # For incremental index when git is available
+            changed = []
+            if (cache_path / ".git").exists():
+                try:
+                    changed = await self._git.get_changed_files(
+                        cache_dir, last_sha, vault.file_extensions
+                    )
+                except Exception:
+                    logger.warning("Could not get changed files, falling back to full index")
+                    return await self.run_full_index(vault_id)
+            else:
+                # No git history, do full re-index
+                logger.info("No git repository, running full re-index")
+                return await self.run_full_index(vault_id)
 
             latest_versions = None
             if vault.version_aware:
@@ -159,6 +202,7 @@ class IndexingService:
             await self.delete_stale_documents(vault_id, cache_dir, vault)
 
             job.status = IndexingStatus.COMPLETED
+            job.current_file = ""
             job.completed_at = datetime.now(UTC)
             logger.info(
                 "Incremental index complete vault=%s docs=%d",
@@ -168,6 +212,7 @@ class IndexingService:
 
         except Exception as exc:
             job.status = IndexingStatus.FAILED
+            job.current_file = ""
             job.error_message = str(exc)
             job.completed_at = datetime.now(UTC)
             logger.exception("Incremental indexing failed vault=%s", vault.name)
@@ -246,6 +291,10 @@ class IndexingService:
 
         for file_path in files:
             try:
+                # Update job to show current file being processed
+                job.current_file = file_path
+                await self._job_repo.update(job)
+                
                 metadata = self._file_discovery.extract_metadata(
                     file_path, vault.metadata_extraction, cache_dir
                 )

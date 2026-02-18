@@ -148,6 +148,7 @@ async def get_vault_status(
             ),
             "documents_processed": latest_job.documents_processed,
             "files_total": latest_job.files_total,
+            "current_file": latest_job.current_file,
             "error_message": latest_job.error_message,
         }
 
