@@ -14,10 +14,39 @@ export interface Vault {
   updated_at: string;
 }
 
+export interface VaultStatusResponse {
+  vault_id: string;
+  vault_name: string;
+  enabled: boolean;
+  indexing_in_progress: boolean;
+  last_job: {
+    id: string;
+    status: string;
+    commit_sha: string;
+    started_at: string | null;
+    completed_at: string | null;
+    documents_processed: number;
+    files_total: number;
+    error_message: string;
+  } | null;
+}
+
+export interface CreateVaultRequest {
+  name: string;
+  description?: string;
+  source_type?: string;
+  repo_url?: string;
+  branch?: string;
+  file_extensions?: string[];
+  exclude_patterns?: string[];
+  version_aware?: boolean;
+  metadata_extraction?: string;
+}
+
 export interface SearchResult {
   id: string;
   vault_id: string;
-  vault_name?: string;
+  vault_name: string;
   title: string;
   content: string;
   file_path: string;
@@ -33,6 +62,20 @@ export interface SearchResponse {
   results: SearchResult[];
   query: string;
   total: number;
+}
+
+export interface SearchFacets {
+  product: string[];
+  capability: string[];
+  platform: string[];
+  content_type: string[];
+  vaults: string[];
+}
+
+export interface SuggestItem {
+  title: string;
+  file_path: string;
+  vault_id: string;
 }
 
 export interface DocumentItem {
@@ -52,6 +95,12 @@ export interface DocumentItem {
   updated_at: string;
 }
 
+export interface DocumentStats {
+  total_chunks: number;
+  total_files: number;
+  vault_count: number;
+}
+
 export interface IndexingJob {
   id: string;
   vault_id: string;
@@ -64,28 +113,15 @@ export interface IndexingJob {
   error_message: string;
 }
 
-export interface DocumentStats {
-  total_chunks: number;
-  total_files: number;
+export interface HealthResponse {
+  status: "healthy" | "degraded";
+  database: "connected" | "disconnected";
   vault_count: number;
-}
-
-export interface SearchFacets {
-  product: string[];
-  capability: string[];
-  platform: string[];
-  content_type: string[];
-  vaults: string[];
-}
-
-export interface CreateVaultRequest {
-  name: string;
-  description?: string;
-  source_type?: string;
-  repo_url?: string;
-  branch?: string;
-  file_extensions?: string[];
-  exclude_patterns?: string[];
-  version_aware?: boolean;
-  metadata_extraction?: string;
+  last_index: {
+    status: string;
+    vault_id: string;
+    started_at: string | null;
+    completed_at: string | null;
+    documents_processed: number;
+  } | null;
 }

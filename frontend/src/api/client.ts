@@ -2,10 +2,13 @@ import type {
   CreateVaultRequest,
   DocumentItem,
   DocumentStats,
+  HealthResponse,
   IndexingJob,
   SearchFacets,
   SearchResponse,
+  SuggestItem,
   Vault,
+  VaultStatusResponse,
 } from "./types";
 
 const BASE = "/api";
@@ -24,8 +27,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  // Health
-  health: () => request<{ status: string; database: string; vault_count: number }>("/health"),
+  health: () => request<HealthResponse>("/health"),
 
   // Vaults
   listVaults: (enabledOnly = false) =>
@@ -33,6 +35,8 @@ export const api = {
   createVault: (data: CreateVaultRequest) =>
     request<Vault>("/vaults", { method: "POST", body: JSON.stringify(data) }),
   getVault: (id: string) => request<Vault>(`/vaults/${id}`),
+  getVaultStatus: (id: string) =>
+    request<VaultStatusResponse>(`/vaults/${id}/status`),
   updateVault: (id: string, data: Partial<Vault>) =>
     request<Vault>(`/vaults/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteVault: (id: string) =>
@@ -47,6 +51,11 @@ export const api = {
       body: JSON.stringify({ query, top_k: topK, vault_ids: vaultIds, filters }),
     }),
   getFacets: () => request<SearchFacets>("/search/facets"),
+  suggest: (q: string, vaultId?: string, limit = 5) => {
+    const params = new URLSearchParams({ q, limit: String(limit) });
+    if (vaultId) params.set("vault_id", vaultId);
+    return request<SuggestItem[]>(`/search/suggest?${params}`);
+  },
 
   // Documents
   listDocuments: (offset = 0, limit = 50, vaultId?: string) => {

@@ -38,7 +38,7 @@ export default function FilterPanel({ filters, onFiltersChange, topK, onTopKChan
   return (
     <div className="space-y-5">
       <div>
-        <label className="text-xs font-medium text-gray-500 uppercase tracking-wider">
+        <label className="text-xs font-medium text-text-muted uppercase tracking-wider">
           Results: {topK}
         </label>
         <input
@@ -55,7 +55,7 @@ export default function FilterPanel({ filters, onFiltersChange, topK, onTopKChan
       {hasActiveFilters && (
         <button
           onClick={clearAll}
-          className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+          className="text-xs text-accent hover:text-accent-hover font-medium"
         >
           Clear all filters
         </button>
@@ -67,17 +67,17 @@ export default function FilterPanel({ filters, onFiltersChange, topK, onTopKChan
           if (!values?.length) return null;
           return (
             <div key={key}>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+              <p className="text-xs font-medium text-text-muted uppercase tracking-wider mb-2">
                 {label}
               </p>
               <div className="space-y-1 max-h-40 overflow-y-auto">
                 {values.map((val) => (
-                  <label key={val} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <label key={val} className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer hover:text-text-primary">
                     <input
                       type="checkbox"
                       checked={(filters[key] || []).includes(val)}
                       onChange={() => toggleFilter(key, val)}
-                      className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                      className="rounded border-border-secondary bg-surface-tertiary text-accent focus:ring-accent"
                     />
                     <span className="truncate">{val}</span>
                   </label>

@@ -478,74 +478,76 @@ Vaults (registered at runtime):
 
 ### Story 5.1: Frontend Foundation
 
-- [ ] **5.1.1** Initialise Vite + React + TypeScript project in `frontend/`
-- [ ] **5.1.2** Install and configure TailwindCSS v4
-- [ ] **5.1.3** Create `frontend/src/api/client.ts` — Axios/fetch wrapper for backend API
-- [ ] **5.1.4** Create `frontend/src/api/types.ts` — TypeScript interfaces matching backend Pydantic models (**including `Vault` type**)
-- [ ] **5.1.5** Set up React Router with routes: `/` (search), **`/vaults`** (vault management), `/documents`, `/knowledge`, `/indexing`, **`/memory`** (Phase 7)
-- [ ] **5.1.6** Create `frontend/src/components/Layout.tsx` — shared layout with sidebar navigation (includes vault context)
+- [x] **5.1.1** Initialise Vite + React + TypeScript project in `frontend/`
+- [x] **5.1.2** Install and configure TailwindCSS v4
+- [x] **5.1.2.1** Create a modern dark theme for the frontend using TailwindCSS 4.
+- [x] **5.1.3** Create `frontend/src/api/client.ts` — Axios/fetch wrapper for backend API
+- [x] **5.1.4** Create `frontend/src/api/types.ts` — TypeScript interfaces matching backend Pydantic models (**including `Vault` type**)
+- [x] **5.1.5** Set up React Router with routes: `/` (search), **`/vaults`** (vault management), `/documents`, `/knowledge`, `/indexing`, **`/memory`** (Phase 7)
+- [x] **5.1.6** Create `frontend/src/components/Layout.tsx` — shared layout with sidebar navigation (includes vault context)
+
 
 ### Story 5.2: Search Page
 
-- [ ] **5.2.1** Create `frontend/src/pages/SearchPage.tsx`:
+- [x] **5.2.1** Create `frontend/src/pages/SearchPage.tsx`:
   - **Vault scope selector** at the top: "All Vaults" (default) or select specific vault(s)
   - Search input with debounced query
   - Results list showing: title, content snippet (highlighted), file path, **vault badge**, product badge, relevance score
   - Empty state and loading spinner
-- [ ] **5.2.2** Create `frontend/src/components/SearchResultCard.tsx` — individual result display with **vault name**, product/capability/platform tags
-- [ ] **5.2.3** Create `frontend/src/components/FilterPanel.tsx` — faceted filter sidebar:
+- [x] **5.2.2** Create `frontend/src/components/SearchResultCard.tsx` — individual result display with **vault name**, product/capability/platform tags
+- [x] **5.2.3** Create `frontend/src/components/FilterPanel.tsx` — faceted filter sidebar:
   - **Vault selector** (multi-select)
   - Dropdowns populated from `GET /api/search/facets`: product, capability, platform, content type
   - `top_k` slider (5–50)
   - Active filter chips with clear button
-- [ ] **5.2.4** Add keyboard navigation (Enter to search, arrow keys for results)
+- [x] **5.2.4** Add keyboard navigation (Enter to search, arrow keys for results)
 
 ### Story 5.3: Vaults Management Page
 
-- [ ] **5.3.1** Create `frontend/src/pages/VaultsPage.tsx`:
+- [x] **5.3.1** Create `frontend/src/pages/VaultsPage.tsx`:
   - Card grid showing all registered vaults with: name, description, source type, document count, last index status, enabled/disabled badge
   - "Register New Vault" button → opens `CreateVaultDialog`
   - Click a vault card → expand `VaultDetailPanel` for editing settings and triggering indexing
-- [ ] **5.3.2** Create `frontend/src/components/CreateVaultDialog.tsx` — form to register a new vault:
+- [x] **5.3.2** Create `frontend/src/components/CreateVaultDialog.tsx` — form to register a new vault:
   - Fields: name, description, source type (git/local/manual), repo URL, branch, file extensions, exclude patterns, version-aware toggle, metadata extraction strategy
   - Sensible defaults for common vault types
-- [ ] **5.3.3** Create `frontend/src/components/VaultDetailPanel.tsx`:
+- [x] **5.3.3** Create `frontend/src/components/VaultDetailPanel.tsx`:
   - Edit vault configuration
   - Enable/disable toggle
   - "Trigger Re-index" button
   - Delete vault with confirmation
   - Show last indexing job status and history
-- [ ] **5.3.4** Add vault status polling (auto-refresh when indexing is in progress)
+- [x] **5.3.4** Add vault status polling (auto-refresh when indexing is in progress)
 
 ### Story 5.4: Documents Page
 
-- [ ] **5.4.1** Create `frontend/src/pages/DocumentsPage.tsx`:
+- [x] **5.4.1** Create `frontend/src/pages/DocumentsPage.tsx`:
   - **Vault filter dropdown** at the top
   - Table/list of all indexed files with: file path, chunk count, **vault name**, last indexed date
   - Pagination controls
   - Click to expand and see individual chunks
-- [ ] **5.4.2** Create `frontend/src/components/DocumentDetail.tsx` — chunk viewer with metadata (including vault provenance)
-- [ ] **5.4.3** Add stats banner at top (total docs, total chunks, **vault count**, last index time)
+- [x] **5.4.2** Create `frontend/src/components/DocumentDetail.tsx` — chunk viewer with metadata (including vault provenance)
+- [x] **5.4.3** Add stats banner at top (total docs, total chunks, **vault count**, last index time)
 
 ### Story 5.5: Knowledge Management Page
 
-- [ ] **5.5.1** Create `frontend/src/pages/KnowledgePage.tsx`:
+- [x] **5.5.1** Create `frontend/src/pages/KnowledgePage.tsx`:
   - **Vault selector** — choose which vault to assign manual knowledge to (or create entries in a dedicated "manual" vault)
   - Form to add new knowledge: title (input), content (textarea), metadata (JSON editor)
   - List of manually added knowledge entries (filterable by vault)
-- [ ] **5.5.2** Add edit and delete functionality for manual entries
-- [ ] **5.5.3** Add confirmation dialog for delete actions
-- [ ] **5.5.4** Show success/error toast notifications for all operations
+- [x] **5.5.2** Add edit and delete functionality for manual entries
+- [x] **5.5.3** Add confirmation dialog for delete actions
+- [x] **5.5.4** Show success/error toast notifications for all operations
 
 ### Story 5.6: Indexing Dashboard Page
 
-- [ ] **5.6.1** Create `frontend/src/pages/IndexingPage.tsx`:
+- [x] **5.6.1** Create `frontend/src/pages/IndexingPage.tsx`:
   - **Vault selector** — choose which vault to index (or "index all")
   - "Trigger Re-index" button with confirmation dialog
   - Current job status display per vault (status badge, progress, start time)
   - History table of past indexing jobs (**filterable by vault**)
-- [ ] **5.6.2** Add auto-refresh (polling every 5s) when a job is running
-- [ ] **5.6.3** Disable trigger button for a vault while its indexing job is running (other vaults remain triggerable)
+- [x] **5.6.2** Add auto-refresh (polling every 5s) when a job is running
+- [x] **5.6.3** Disable trigger button for a vault while its indexing job is running (other vaults remain triggerable)
 
 ---
 
@@ -608,16 +610,18 @@ Vaults (registered at runtime):
   ```
   # --- mem0 Memory Layer ---
   MEM0_ENABLED=true
-  # LLM for fact extraction (needs a chat completion deployment on BackbaseGPT)
-  MEM0_LLM_PROVIDER=azure_openai
-  MEM0_LLM_DEPLOYMENT=<chat-model-deployment>
+  # LLM for fact extraction & context memory creation.
+  # This MUST be a chat completion model (not an embedding model).
+  # Embedding is handled separately by EMBEDDING_DEPLOYMENT (text-embedding-3-small).
+  MEM0_LLM_DEPLOYMENT=gpt-5
+  MEM0_LLM_API_VERSION=2024-12-01-preview
   MEM0_LLM_TEMPERATURE=0.1
   MEM0_LLM_MAX_TOKENS=2000
   ```
 - [ ] **7.1.3** Create `backend/app/adapters/memory/config.py` — build mem0 configuration dict:
   - **Vector store**: `pgvector` — reuse the existing PostgreSQL instance (same `db` container, separate `mem0` collection/table to isolate from vault documents)
-  - **Embedder**: `azure_openai` — reuse BackbaseGPT Model Proxy (`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `EMBEDDING_DEPLOYMENT`)
-  - **LLM**: `azure_openai` — BackbaseGPT Model Proxy (requires a chat completion deployment; falls back to disabled if unavailable)
+  - **Embedder**: `azure_openai` — reuse `EMBEDDING_DEPLOYMENT` (e.g. `text-embedding-3-small`). This is the **same** embedding model used for vault document search — it only converts text to vectors.
+  - **LLM**: `azure_openai` — **must be a chat completion model** (e.g. `gpt-5`), NOT an embedding model. The LLM performs fact extraction from conversations, deduplication of memories, and context summarisation — all reasoning tasks that require a generative model. Falls back to disabled if unavailable.
   ```python
   config = {
       "vector_store": {
@@ -632,6 +636,8 @@ Vaults (registered at runtime):
               "embedding_model_dims": settings.EMBEDDING_DIM,
           },
       },
+      # Embedding model for vector similarity search on memories.
+      # Reuses the same model as vault document search (text-embedding-3-small).
       "embedder": {
           "provider": "azure_openai",
           "config": {
@@ -644,17 +650,22 @@ Vaults (registered at runtime):
               },
           },
       },
+      # Chat completion model for fact extraction & context memory creation.
+      # This is a DIFFERENT model from the embedder — it must support
+      # chat completions (e.g. gpt-5), not just embeddings.
+      # Note: uses its own api_version (2024-12-01-preview) which may differ
+      # from the embedding model's api_version (2023-05-15).
       "llm": {
           "provider": "azure_openai",
           "config": {
               "model": settings.MEM0_LLM_DEPLOYMENT,
-              "temperature": 0.1,
-              "max_tokens": 2000,
+              "temperature": settings.MEM0_LLM_TEMPERATURE,
+              "max_tokens": settings.MEM0_LLM_MAX_TOKENS,
               "azure_kwargs": {
                   "azure_deployment": settings.MEM0_LLM_DEPLOYMENT,
                   "azure_endpoint": settings.AZURE_OPENAI_ENDPOINT,
                   "api_key": settings.AZURE_OPENAI_API_KEY,
-                  "api_version": settings.AZURE_OPENAI_API_VERSION,
+                  "api_version": settings.MEM0_LLM_API_VERSION,
               },
           },
       },

@@ -7,7 +7,7 @@ function CursorIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M50 0L93.3 25V75L50 100L6.7 75V25L50 0Z" fill="currentColor" />
-      <path d="M35 35L65 50L35 65V35Z" fill="white" />
+      <path d="M35 35L65 50L35 65V35Z" fill="#161923" />
     </svg>
   );
 }
@@ -40,12 +40,7 @@ export default function SettingsPage() {
   }, [mcpUrl]);
 
   const manualConfig = useMemo(
-    () =>
-      JSON.stringify(
-        { mcpServers: { [MCP_SERVER_NAME]: { url: mcpUrl } } },
-        null,
-        2,
-      ),
+    () => JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { url: mcpUrl } } }, null, 2),
     [mcpUrl],
   );
 
@@ -58,86 +53,62 @@ export default function SettingsPage() {
   return (
     <div className="p-6 max-w-5xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Configure integrations and preferences
-        </p>
+        <h1 className="text-2xl font-bold text-text-primary">Settings</h1>
+        <p className="text-sm text-text-secondary mt-1">Configure integrations and preferences</p>
       </div>
 
-      {/* MCP Connection Card */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        <div className="border-b border-gray-100 bg-gradient-to-r from-indigo-50 to-purple-50 px-6 py-5">
-          <h2 className="text-lg font-semibold text-gray-900">
+      <div className="bg-surface-secondary border border-border-primary rounded-xl overflow-hidden">
+        <div className="border-b border-border-primary bg-gradient-to-r from-accent/10 to-purple-500/10 px-6 py-5">
+          <h2 className="text-lg font-semibold text-text-primary">
             Connect with the Knowledge Vault MCP
           </h2>
-          <p className="text-sm text-gray-600 mt-1">
-            Connect your AI tools to search documentation directly from your
-            editor.
+          <p className="text-sm text-text-secondary mt-1">
+            Connect your AI tools to search documentation directly from your editor.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-gray-100">
-          {/* Left: capabilities */}
+        <div className="grid md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-border-primary">
           <div className="md:col-span-2 p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-sm font-semibold text-text-primary mb-4">
               Once connected, your AI assistant can:
             </h3>
             <ul className="space-y-3">
               {[
-                {
-                  title: "Search documentation",
-                  desc: "Find API references, product docs, and SDK details across all vaults",
-                },
-                {
-                  title: "Explain complex concepts",
-                  desc: "Get summaries and step-by-step explanations of architectures and flows",
-                },
-                {
-                  title: "Accelerate development",
-                  desc: "Resolve integration blockers by querying the latest technical docs",
-                },
-                {
-                  title: "Generate code snippets",
-                  desc: "Get context-aware code examples, pre-formatted and ready to use",
-                },
+                { title: "Search documentation", desc: "Find API references, product docs, and SDK details across all vaults" },
+                { title: "Explain complex concepts", desc: "Get summaries and step-by-step explanations of architectures and flows" },
+                { title: "Accelerate development", desc: "Resolve integration blockers by querying the latest technical docs" },
+                { title: "Generate code snippets", desc: "Get context-aware code examples, pre-formatted and ready to use" },
               ].map((item) => (
                 <li key={item.title} className="flex gap-3">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 text-xs font-bold">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-muted text-accent text-xs font-bold">
                     ✓
                   </span>
                   <div>
-                    <p className="text-sm font-medium text-gray-900">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">{item.desc}</p>
+                    <p className="text-sm font-medium text-text-primary">{item.title}</p>
+                    <p className="text-xs text-text-muted mt-0.5">{item.desc}</p>
                   </div>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Right: install buttons + manual */}
           <div className="md:col-span-3 p-6 space-y-6">
-            {/* Instantly connect */}
             <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-1">
-                Instantly connect
-              </h3>
-              <p className="text-xs text-gray-500 mb-4">
-                Click a button to install the MCP server directly in your
-                editor.
+              <h3 className="text-sm font-semibold text-text-primary mb-1">Instantly connect</h3>
+              <p className="text-xs text-text-muted mb-4">
+                Click a button to install the MCP server directly in your editor.
               </p>
               <div className="flex flex-wrap gap-3">
                 <a
                   href={cursorLink}
-                  className="inline-flex items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-800 shadow-sm hover:bg-gray-50 hover:border-gray-300 transition-all"
+                  className="inline-flex items-center gap-2.5 rounded-lg border border-border-primary bg-surface-tertiary px-5 py-2.5 text-sm font-medium text-text-primary shadow-sm hover:bg-surface-hover hover:border-border-secondary transition-all"
                 >
                   <CursorIcon />
                   Add to Cursor
                 </a>
                 <a
                   href={vscodeLink}
-                  className="inline-flex items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-800 shadow-sm hover:bg-gray-50 hover:border-gray-300 transition-all"
+                  className="inline-flex items-center gap-2.5 rounded-lg border border-border-primary bg-surface-tertiary px-5 py-2.5 text-sm font-medium text-text-primary shadow-sm hover:bg-surface-hover hover:border-border-secondary transition-all"
                 >
                   <VSCodeIcon />
                   Add to VS Code
@@ -145,15 +116,11 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* MCP URL */}
             <div>
-              <label
-                htmlFor="mcp-url"
-                className="block text-sm font-semibold text-gray-900 mb-1"
-              >
+              <label htmlFor="mcp-url" className="block text-sm font-semibold text-text-primary mb-1">
                 MCP Server URL
               </label>
-              <p className="text-xs text-gray-500 mb-2">
+              <p className="text-xs text-text-muted mb-2">
                 Change this if your backend runs on a different host or port.
               </p>
               <input
@@ -161,25 +128,22 @@ export default function SettingsPage() {
                 type="url"
                 value={mcpUrl}
                 onChange={(e) => setMcpUrl(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                className="w-full border border-border-primary bg-surface-tertiary text-text-primary rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-accent focus:border-accent outline-none"
               />
             </div>
 
-            {/* Manual setup */}
             <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-1">
-                Manual setup
-              </h3>
-              <p className="text-xs text-gray-500 mb-3">
+              <h3 className="text-sm font-semibold text-text-primary mb-1">Manual setup</h3>
+              <p className="text-xs text-text-muted mb-3">
                 Add this JSON to your editor's MCP configuration file.
               </p>
               <div className="relative">
-                <pre className="bg-gray-900 text-gray-100 rounded-lg p-4 text-xs font-mono overflow-x-auto leading-relaxed">
+                <pre className="bg-surface-primary border border-border-primary text-text-secondary rounded-lg p-4 text-xs font-mono overflow-x-auto leading-relaxed">
                   {manualConfig}
                 </pre>
                 <button
                   onClick={copyConfig}
-                  className="absolute top-2 right-2 rounded-md bg-gray-700 px-2.5 py-1 text-xs text-gray-300 hover:bg-gray-600 hover:text-white transition-colors"
+                  className="absolute top-2 right-2 rounded-md bg-surface-tertiary px-2.5 py-1 text-xs text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
                 >
                   {copied ? "Copied!" : "Copy"}
                 </button>

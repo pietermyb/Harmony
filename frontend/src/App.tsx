@@ -6,6 +6,7 @@ import DocumentsPage from "./pages/DocumentsPage";
 import KnowledgePage from "./pages/KnowledgePage";
 import IndexingPage from "./pages/IndexingPage";
 import SettingsPage from "./pages/SettingsPage";
+import MemoryPage from "./pages/MemoryPage";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/knowledge" element={<KnowledgePage />} />
         <Route path="/indexing" element={<IndexingPage />} />
+        <Route path="/memory" element={<MemoryPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>

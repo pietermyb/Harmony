@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     EMBEDDING_DEPLOYMENT: str = "text-embedding-3-small"
     EMBEDDING_DIM: int = 1536
 
+    # mem0 memory layer
+    MEM0_ENABLED: bool = False
+    MEM0_LLM_DEPLOYMENT: str = "gpt-5"
+    MEM0_LLM_API_VERSION: str = "2024-12-01-preview"
+    MEM0_LLM_TEMPERATURE: float = 0.1
+    MEM0_LLM_MAX_TOKENS: int = 2000
+
     REPO_CACHE_DIR: str = "/data/repo-cache"
     CHUNK_MAX_TOKENS: int = 512
 
