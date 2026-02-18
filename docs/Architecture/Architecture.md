@@ -17,48 +17,47 @@
 
 The platform manages one or more **Vaults** — independent knowledge sources that are indexed, searched, and administered separately (or together, via cross-vault search). Backbase.io documentation is the first vault; additional vaults (e.g., internal wikis, Confluence spaces, API specifications, runbooks) are added through the API or UI at any time.
 
-```
-                        ┌─────────────────────────────────────────────────┐
-                        │              Docker / Podman Network            │
-                        │                                                 │
-  ┌────────────┐        │  ┌────────────┐    ┌───────────┐               │
-  │            │  :3000  │  │            │    │           │               │
-  │  Browser   │────────▶│  │  frontend  │    │  backend  │──────────┐   │
-  │            │         │  │  (nginx)   │───▶│  (uvicorn)│          │   │
-  └────────────┘        │  └────────────┘    └─────┬─────┘          │   │
-                        │                          │                │   │
-  ┌────────────┐        │                     :8000│           :5432│   │
-  │ MCP Client │────────│──── /mcp ────────────────┘                │   │
-  │ (Cursor,   │        │                                           ▼   │
-  │  Claude)   │        │                                    ┌──────────┐│
-  └────────────┘        │                                    │PostgreSQL││
-                        │                                    │+ pgVector││
-                        │                                    └──────────┘│
-                        │                                                 │
-                        │       Volumes                                   │
-                        │       ├── pgdata      (database persistence)    │
-                        │       └── repo-cache  (cloned repos per vault)  │
-                        └─────────────────────────────────────────────────┘
+```mermaid
+graph TB
+    subgraph network["Docker / Podman Network"]
+        subgraph volumes["Volumes"]
+            pgdata["pgdata<br/>(database persistence)"]
+            cache["repo-cache<br/>(cloned repos per vault)"]
+        end
+        
+        frontend["frontend<br/>(nginx)"]
+        backend["backend<br/>(uvicorn)<br/>:8000"]
+        db[("PostgreSQL<br/>+ pgVector<br/>:5432")]
+        
+        frontend -->|proxy| backend
+        backend --> db
+    end
+    
+    browser["Browser"] -->|:3000| frontend
+    mcp["MCP Client<br/>(Cursor, Claude)"] -->|/mcp| backend
+    
+    style network fill:#f0f0f0,stroke:#333,stroke-width:2px
+    style volumes fill:#e8e8e8,stroke:#666,stroke-dasharray: 5 5
 ```
 
 ### Multi-Vault Concept
 
-```
-                          ┌──────────────────────────┐
-                          │     Knowledge Vault       │
-                          │       Platform            │
-                          └──────────┬───────────────┘
-                                     │
-              ┌──────────────────────┼──────────────────────┐
-              │                      │                      │
-     ┌────────▼────────┐   ┌────────▼────────┐   ┌────────▼────────┐
-     │ Vault:           │   │ Vault:           │   │ Vault:           │
-     │ backbase-io      │   │ internal-wiki    │   │ api-specs        │
-     │                  │   │                  │   │                  │
-     │ type: git        │   │ type: git        │   │ type: git        │
-     │ format: asciidoc │   │ format: markdown │   │ format: openapi  │
-     │ repo: docs.git   │   │ repo: wiki.git   │   │ repo: specs.git  │
-     └─────────────────┘   └─────────────────┘   └─────────────────┘
+```mermaid
+graph TD
+    platform["Knowledge Vault Platform"]
+    
+    vault1["Vault: backbase-io<br/>━━━━━━━━━━━━━<br/>type: git<br/>format: asciidoc<br/>repo: docs.git"]
+    vault2["Vault: internal-wiki<br/>━━━━━━━━━━━━━<br/>type: git<br/>format: markdown<br/>repo: wiki.git"]
+    vault3["Vault: api-specs<br/>━━━━━━━━━━━━━<br/>type: git<br/>format: openapi<br/>repo: specs.git"]
+    
+    platform --> vault1
+    platform --> vault2
+    platform --> vault3
+    
+    style platform fill:#4a90e2,stroke:#2e5c8a,color:#fff
+    style vault1 fill:#e8f4f8,stroke:#4a90e2
+    style vault2 fill:#e8f4f8,stroke:#4a90e2
+    style vault3 fill:#e8f4f8,stroke:#4a90e2
 ```
 
 Each vault is an independent, configurable knowledge source with its own:
@@ -81,34 +80,32 @@ Each vault is an independent, configurable knowledge source with its own:
 
 The backend follows a strict layered model. Each ring may only depend on the rings inside it — never outward.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     Infrastructure Ring                      │
-│  Dockerfiles, docker-compose, uvicorn, environment config    │
-│                                                              │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │                   Adapters Ring                         │  │
-│  │  FastAPI routes, SQLAlchemy repos, Docling adapter,     │  │
-│  │  OpenAI embeddings adapter, git subprocess adapter,     │  │
-│  │  MCP server mount                                       │  │
-│  │                                                         │  │
-│  │  ┌──────────────────────────────────────────────────┐   │  │
-│  │  │               Application Ring                    │   │  │
-│  │  │  Use cases / service orchestrators:               │   │  │
-│  │  │  SearchService, IndexingService,                  │   │  │
-│  │  │  KnowledgeService, DocumentService                │   │  │
-│  │  │                                                   │   │  │
-│  │  │  ┌────────────────────────────────────────────┐   │   │  │
-│  │  │  │            Domain Ring (core)               │   │   │  │
-│  │  │  │  Entities: Document, IndexingJob            │   │   │  │
-│  │  │  │  Value Objects: Chunk, Embedding, Score     │   │   │  │
-│  │  │  │  Protocols: DocumentRepo, EmbeddingPort,    │   │   │  │
-│  │  │  │            GitPort, DocProcessorPort        │   │   │  │
-│  │  │  │  Exceptions: domain-specific errors         │   │   │  │
-│  │  │  └────────────────────────────────────────────┘   │   │  │
-│  │  └──────────────────────────────────────────────────┘   │  │
-│  └────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+graph TB
+    subgraph infra["Infrastructure Ring"]
+        infraDesc["Dockerfiles, docker-compose, uvicorn, environment config"]
+        
+        subgraph adapters["Adapters Ring"]
+            adaptersDesc["FastAPI routes, SQLAlchemy repos, Docling adapter,<br/>OpenAI embeddings adapter, git subprocess adapter,<br/>MCP server mount"]
+            
+            subgraph application["Application Ring"]
+                appDesc["Use cases / service orchestrators:<br/>SearchService, IndexingService,<br/>KnowledgeService, DocumentService"]
+                
+                subgraph domain["Domain Ring (core)"]
+                    domainDesc["Entities: Document, IndexingJob<br/>Value Objects: Chunk, Embedding, Score<br/>Protocols: DocumentRepo, EmbeddingPort,<br/>GitPort, DocProcessorPort<br/>Exceptions: domain-specific errors"]
+                end
+            end
+        end
+    end
+    
+    style infra fill:#f9f9f9,stroke:#333,stroke-width:3px
+    style adapters fill:#e8f4f8,stroke:#4a90e2,stroke-width:2px
+    style application fill:#d4edda,stroke:#28a745,stroke-width:2px
+    style domain fill:#fff3cd,stroke:#ffc107,stroke-width:2px
+    style infraDesc fill:none,stroke:none
+    style adaptersDesc fill:none,stroke:none
+    style appDesc fill:none,stroke:none
+    style domainDesc fill:none,stroke:none
 ```
 
 ### 3.1 Directory Structure
@@ -449,101 +446,83 @@ def get_indexing_service(
 
 ### 4.1 Database Schema
 
+```mermaid
+erDiagram
+    vaults ||--o{ documents : "contains"
+    vaults ||--o{ indexing_jobs : "tracks"
+    
+    vaults {
+        UUID id PK
+        TEXT name UK "UNIQUE NOT NULL"
+        TEXT description "NOT NULL"
+        TEXT source_type "enum: git, local, manual"
+        TEXT repo_url
+        TEXT branch "DEFAULT main"
+        TEXT_ARRAY file_extensions "DEFAULT {.adoc}"
+        TEXT_ARRAY exclude_patterns "DEFAULT {}"
+        BOOLEAN version_aware "DEFAULT false"
+        TEXT metadata_extraction "path_based, frontmatter, none"
+        BOOLEAN enabled "DEFAULT true"
+        TIMESTAMPTZ created_at "DEFAULT now()"
+        TIMESTAMPTZ updated_at "DEFAULT now()"
+    }
+    
+    documents {
+        UUID id PK
+        UUID vault_id FK "NOT NULL"
+        TEXT source_repo "NOT NULL"
+        TEXT file_path "NOT NULL"
+        TEXT title "NOT NULL"
+        TEXT content "NOT NULL"
+        INTEGER chunk_index "NOT NULL"
+        TEXT product
+        TEXT version
+        TEXT capability
+        TEXT platform
+        TEXT content_type
+        JSONB metadata "DEFAULT {}"
+        VECTOR_1536 embedding "NOT NULL"
+        TIMESTAMPTZ created_at "DEFAULT now()"
+        TIMESTAMPTZ updated_at "DEFAULT now()"
+    }
+    
+    indexing_jobs {
+        UUID id PK
+        UUID vault_id FK
+        TEXT status "PENDING, RUNNING, COMPLETED, FAILED"
+        TEXT commit_sha
+        TIMESTAMPTZ started_at
+        TIMESTAMPTZ completed_at
+        INTEGER documents_processed "DEFAULT 0"
+        INTEGER files_total "DEFAULT 0"
+        TEXT error_message
+    }
 ```
-┌──────────────────────────────────────────────────────────────┐
-│                     PostgreSQL + pgVector                      │
-│                                                                │
-│  ┌──────────────────────────────────────────────────────┐     │
-│  │ vaults                                                │     │
-│  │──────────────────────────────────────────────────────│     │
-│  │ id                  UUID         PK                    │     │
-│  │ name                TEXT         UNIQUE NOT NULL        │     │
-│  │ description         TEXT         NOT NULL               │     │
-│  │ source_type         TEXT         NOT NULL               │     │
-│  │   -- enum: 'git', 'local', 'manual'                    │     │
-│  │ repo_url            TEXT                                │     │
-│  │ branch              TEXT         DEFAULT 'main'         │     │
-│  │ file_extensions     TEXT[]       DEFAULT '{".adoc"}'    │     │
-│  │ exclude_patterns    TEXT[]       DEFAULT '{}'           │     │
-│  │ version_aware       BOOLEAN      DEFAULT false          │     │
-│  │ metadata_extraction TEXT         DEFAULT 'none'         │     │
-│  │   -- strategy: 'path_based', 'frontmatter', 'none'    │     │
-│  │ enabled             BOOLEAN      DEFAULT true           │     │
-│  │ created_at          TIMESTAMPTZ  DEFAULT now()          │     │
-│  │ updated_at          TIMESTAMPTZ  DEFAULT now()          │     │
-│  └──────────────────────────────────────────────────────┘     │
-│                        │ 1                                     │
-│                        │                                       │
-│              ┌─────────┴─────────┐                             │
-│              │ *                 │ *                            │
-│  ┌───────────▼──────────────────────────────────────────┐     │
-│  │ documents                                             │     │
-│  │──────────────────────────────────────────────────────│     │
-│  │ id            UUID         PK                         │     │
-│  │ vault_id      UUID         FK → vaults(id) NOT NULL   │     │
-│  │ source_repo   TEXT         NOT NULL                   │     │
-│  │ file_path     TEXT         NOT NULL                   │     │
-│  │ title         TEXT         NOT NULL                   │     │
-│  │ content       TEXT         NOT NULL                   │     │
-│  │ chunk_index   INTEGER      NOT NULL                   │     │
-│  │ product       TEXT                                    │     │
-│  │ version       TEXT                                    │     │
-│  │ capability    TEXT                                    │     │
-│  │ platform      TEXT                                    │     │
-│  │ content_type  TEXT                                    │     │
-│  │ metadata      JSONB        DEFAULT '{}'               │     │
-│  │ embedding     VECTOR(1536) NOT NULL                   │     │
-│  │ created_at    TIMESTAMPTZ  DEFAULT now()              │     │
-│  │ updated_at    TIMESTAMPTZ  DEFAULT now()              │     │
-│  └──────────────────────────────────────────────────────┘     │
-│              │                                                 │
-│  Indexes:    ├── UNIQUE (vault_id, file_path, chunk_index)   │
-│              ├── HNSW  (embedding vector_cosine_ops)          │
-│              ├── BTREE (vault_id)                             │
-│              ├── BTREE (product)                              │
-│              ├── BTREE (capability)                           │
-│              ├── BTREE (platform)                             │
-│              ├── BTREE (content_type)                         │
-│              └── GIN   (metadata)                             │
-│                                                                │
-│  ┌───────────▼──────────────────────────────────────────┐     │
-│  │ indexing_jobs                                         │     │
-│  │──────────────────────────────────────────────────────│     │
-│  │ id                  UUID         PK                   │     │
-│  │ vault_id            UUID         FK → vaults(id)      │     │
-│  │ status              TEXT         NOT NULL              │     │
-│  │ commit_sha          TEXT                               │     │
-│  │ started_at          TIMESTAMPTZ                        │     │
-│  │ completed_at        TIMESTAMPTZ                        │     │
-│  │ documents_processed INTEGER      DEFAULT 0             │     │
-│  │ files_total         INTEGER      DEFAULT 0             │     │
-│  │ error_message       TEXT                               │     │
-│  └──────────────────────────────────────────────────────┘     │
-└──────────────────────────────────────────────────────────────┘
-```
+
+**Indexes on documents:**
+- UNIQUE (vault_id, file_path, chunk_index)
+- HNSW (embedding vector_cosine_ops)
+- BTREE (vault_id, product, capability, platform, content_type)
+- GIN (metadata)
 
 ### 4.2 Vector Search Strategy
 
-```
-Query: "How do I configure identity?"  +  vault_ids: [<backbase-io-uuid>] (optional)
-  │
-  ▼
-EmbeddingPort.embed_text(query)  →  [0.12, -0.34, ..., 0.07]  (1536-dim via OpenAI)
-  │
-  ▼
-SQL:
-  SELECT d.id, d.title, d.content, d.file_path, d.metadata,
-         v.name AS vault_name,
-         1 - (d.embedding <=> $1) AS score
-  FROM   documents d
-  JOIN   vaults v ON v.id = d.vault_id
-  WHERE  ($2::uuid[] IS NULL OR d.vault_id = ANY($2))   -- vault scope (NULL = all)
-  AND    v.enabled = true
-  ORDER  BY d.embedding <=> $1                            -- cosine distance
-  LIMIT  $3
-  │
-  ▼
-Ranked results returned to caller (with vault context)
+```mermaid
+flowchart TD
+    A["Query: 'How do I configure identity?'<br/>+ vault_ids: [&lt;backbase-io-uuid&gt;] (optional)"]
+    B["EmbeddingPort.embed_text(query)"]
+    C["Vector: [0.12, -0.34, ..., 0.07]<br/>(1536-dim via OpenAI)"]
+    D["SQL Query:<br/>SELECT d.id, d.title, d.content, d.file_path, d.metadata,<br/>v.name AS vault_name,<br/>1 - (d.embedding &lt;=&gt; $1) AS score<br/>FROM documents d<br/>JOIN vaults v ON v.id = d.vault_id<br/>WHERE ($2::uuid[] IS NULL OR d.vault_id = ANY($2))<br/>AND v.enabled = true<br/>ORDER BY d.embedding &lt;=&gt; $1<br/>LIMIT $3"]
+    E["Ranked results returned to caller<br/>(with vault context)"]
+    
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    
+    style A fill:#e8f4f8,stroke:#4a90e2
+    style C fill:#d4edda,stroke:#28a745
+    style E fill:#d4edda,stroke:#28a745
 ```
 
 The HNSW index provides approximate nearest neighbour search with sub-linear query time, suitable for up to millions of vectors. Cross-vault search is the default; clients can narrow to specific vaults via `vault_ids`.
@@ -554,16 +533,20 @@ The HNSW index provides approximate nearest neighbour search with sub-linear que
 
 Each indexing run is scoped to a single **Vault**. The vault definition provides the repo URL, branch, file extensions, exclusion patterns, and metadata extraction strategy.
 
-```
- ┌──────────┐  ┌──────────┐  ┌─────────────┐  ┌─────────────┐  ┌────────────┐  ┌────────────┐  ┌──────────┐
- │  Vault   │─▶│  GitPort  │─▶│  File       │─▶│ DocProcessor│─▶│  Chunker   │─▶│  Embedder  │─▶│  DB Repo │
- │ Registry │  │ clone/pull│  │  Discovery  │  │  (Docling)  │  │ (Hybrid)   │  │  (OpenAI)  │  │ save_batch│
- └──────────┘  └──────────┘  └─────────────┘  └─────────────┘  └────────────┘  └────────────┘  └──────────┘
-       │              │              │                │                │                │              │
-  vault.repo_url git clone/pull version-aware  file → Docling  HybridChunker   embed_batch()  bulk INSERT
-  vault.branch   to per-vault   filtering per  DocumentConvert  token-aware      1536-dim       w/ vault_id
-  vault.extensions cache dir    vault config   (format-aware)   → Chunk[]        via OpenAI     + ON CONFLICT
-                                                                                                upsert
+```mermaid
+flowchart LR
+    A["Vault Registry<br/>━━━━━━━━━<br/>vault.repo_url<br/>vault.branch<br/>vault.extensions"]
+    B["GitPort<br/>━━━━━━━━━<br/>git clone/pull<br/>to per-vault<br/>cache dir"]
+    C["File Discovery<br/>━━━━━━━━━<br/>version-aware<br/>filtering per<br/>vault config"]
+    D["DocProcessor<br/>(Docling)<br/>━━━━━━━━━<br/>file → Docling<br/>DocumentConvert<br/>(format-aware)"]
+    E["Chunker<br/>(Hybrid)<br/>━━━━━━━━━<br/>HybridChunker<br/>token-aware<br/>→ Chunk[]"]
+    F["Embedder<br/>(OpenAI)<br/>━━━━━━━━━<br/>embed_batch()<br/>1536-dim<br/>via OpenAI"]
+    G["DB Repo<br/>━━━━━━━━━<br/>bulk INSERT<br/>w/ vault_id<br/>+ ON CONFLICT<br/>upsert"]
+    
+    A --> B --> C --> D --> E --> F --> G
+    
+    style A fill:#e8f4f8,stroke:#4a90e2
+    style G fill:#d4edda,stroke:#28a745
 ```
 
 ### Processing Rules
@@ -585,23 +568,31 @@ These are **per-vault configurable** — each vault defines its own file extensi
 
 ## 6. MCP Server Architecture
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│                    FastAPI Application                         │
-│                                                               │
-│   /api/*  ─── standard REST routes                            │
-│                                                               │
-│   /mcp    ─── FastApiMCP (streamable-http)                    │
-│            │                                                  │
-│            ├── search_knowledge(query, top_k, vault_names?)   │
-│            ├── get_document(document_id)                       │
-│            ├── list_vaults()                                   │
-│            ├── list_sources(vault_name?)                       │
-│            └── get_indexing_status(vault_name?)                │
-│                                                               │
-│   Tools reuse the same Application Services                   │
-│   as the REST API — no logic duplication.                      │
-└──────────────────────────────────────────────────────────────┘
+```mermaid
+graph TB
+    subgraph fastapi["FastAPI Application"]
+        rest["/api/*<br/>━━━━━━━━━<br/>standard REST routes"]
+        
+        subgraph mcp["/mcp — FastApiMCP (streamable-http)"]
+            tool1["search_knowledge(query, top_k, vault_names?)"]
+            tool2["get_document(document_id)"]
+            tool3["list_vaults()"]
+            tool4["list_sources(vault_name?)"]
+            tool5["get_indexing_status(vault_name?)"]
+        end
+        
+        services["Application Services<br/>━━━━━━━━━<br/>VaultService, SearchService,<br/>DocumentService, IndexingService"]
+        
+        rest -.->|reuses| services
+        mcp -.->|reuses| services
+    end
+    
+    note["Tools reuse the same Application Services<br/>as the REST API — no logic duplication."]
+    
+    style fastapi fill:#f9f9f9,stroke:#333,stroke-width:2px
+    style mcp fill:#e8f4f8,stroke:#4a90e2
+    style services fill:#d4edda,stroke:#28a745
+    style note fill:#fff3cd,stroke:#ffc107
 ```
 
 MCP tools are thin wrappers that call the same `VaultService`, `SearchService`, `DocumentService`, and `IndexingService` used by the REST routes. This guarantees behavioural parity between the API and MCP interfaces. All search tools default to cross-vault search; callers can narrow scope by passing `vault_names`.
@@ -612,62 +603,68 @@ MCP tools are thin wrappers that call the same `VaultService`, `SearchService`, 
 
 ### 7.1 Component Hierarchy
 
-```
-<App>
- └── <BrowserRouter>
-      └── <Layout>                         # sidebar nav + top bar + vault selector
-           ├── <VaultsPage>                # route: /vaults
-           │    ├── <VaultCard>[]          # list registered vaults with status
-           │    ├── <CreateVaultDialog>    # register a new vault
-           │    └── <VaultDetailPanel>     # edit vault settings, trigger index
-           │
-           ├── <SearchPage>                # route: /
-           │    ├── <VaultScopeSelector>   # choose: all vaults, or specific vault(s)
-           │    ├── <SearchBar>
-           │    ├── <FilterPanel>
-           │    └── <SearchResultCard>[]   # results include vault badge
-           │
-           ├── <DocumentsPage>             # route: /documents
-           │    ├── <VaultFilter>          # filter by vault
-           │    ├── <StatsBar>
-           │    ├── <DocumentTable>
-           │    └── <DocumentDetail>
-           │
-           ├── <KnowledgePage>             # route: /knowledge
-           │    ├── <KnowledgeForm>        # vault selector for manual entries
-           │    ├── <KnowledgeList>
-           │    └── <ConfirmDialog>
-           │
-           └── <IndexingPage>              # route: /indexing
-                ├── <VaultSelector>        # pick vault to index
-                ├── <TriggerButton>
-                ├── <JobStatusBadge>
-                └── <JobHistoryTable>      # filterable by vault
+```mermaid
+graph TB
+    App["&lt;App&gt;"]
+    Router["&lt;BrowserRouter&gt;"]
+    Layout["&lt;Layout&gt;<br/>sidebar nav + top bar + vault selector"]
+    
+    VaultsPage["&lt;VaultsPage&gt;<br/>route: /vaults"]
+    VaultCard["&lt;VaultCard&gt;[]<br/>list registered vaults"]
+    CreateDialog["&lt;CreateVaultDialog&gt;<br/>register new vault"]
+    DetailPanel["&lt;VaultDetailPanel&gt;<br/>edit settings, trigger index"]
+    
+    SearchPage["&lt;SearchPage&gt;<br/>route: /"]
+    ScopeSelector["&lt;VaultScopeSelector&gt;<br/>choose vaults"]
+    SearchBar["&lt;SearchBar&gt;"]
+    FilterPanel["&lt;FilterPanel&gt;"]
+    ResultCard["&lt;SearchResultCard&gt;[]<br/>with vault badge"]
+    
+    DocsPage["&lt;DocumentsPage&gt;<br/>route: /documents"]
+    VaultFilter["&lt;VaultFilter&gt;"]
+    StatsBar["&lt;StatsBar&gt;"]
+    DocTable["&lt;DocumentTable&gt;"]
+    DocDetail["&lt;DocumentDetail&gt;"]
+    
+    KnowPage["&lt;KnowledgePage&gt;<br/>route: /knowledge"]
+    KnowForm["&lt;KnowledgeForm&gt;"]
+    KnowList["&lt;KnowledgeList&gt;"]
+    ConfirmDlg["&lt;ConfirmDialog&gt;"]
+    
+    IndexPage["&lt;IndexingPage&gt;<br/>route: /indexing"]
+    VaultSel["&lt;VaultSelector&gt;"]
+    TriggerBtn["&lt;TriggerButton&gt;"]
+    JobBadge["&lt;JobStatusBadge&gt;"]
+    JobTable["&lt;JobHistoryTable&gt;"]
+    
+    App --> Router --> Layout
+    Layout --> VaultsPage & SearchPage & DocsPage & KnowPage & IndexPage
+    VaultsPage --> VaultCard & CreateDialog & DetailPanel
+    SearchPage --> ScopeSelector & SearchBar & FilterPanel & ResultCard
+    DocsPage --> VaultFilter & StatsBar & DocTable & DocDetail
+    KnowPage --> KnowForm & KnowList & ConfirmDlg
+    IndexPage --> VaultSel & TriggerBtn & JobBadge & JobTable
+    
+    style App fill:#4a90e2,stroke:#2e5c8a,color:#fff
+    style Layout fill:#e8f4f8,stroke:#4a90e2
 ```
 
 ### 7.2 State & Data Flow
 
-```
-                    ┌────────────────┐
-   User Action ───▶│  React State   │
-                    │  (useState /   │
-                    │   useReducer)  │
-                    └───────┬────────┘
-                            │
-                    ┌───────▼────────┐
-                    │  Custom Hooks  │    useSearch(), useDocuments(),
-                    │                │    useKnowledge(), useIndexing()
-                    └───────┬────────┘
-                            │
-                    ┌───────▼────────┐
-                    │  API Client    │    fetch() wrapper with base URL,
-                    │  (api/client)  │    error handling, auth headers
-                    └───────┬────────┘
-                            │
-                    ┌───────▼────────┐
-                    │  FastAPI       │
-                    │  Backend :8000 │
-                    └────────────────┘
+```mermaid
+flowchart TD
+    A["User Action"]
+    B["React State<br/>━━━━━━━━━<br/>useState /<br/>useReducer"]
+    C["Custom Hooks<br/>━━━━━━━━━<br/>useSearch(), useDocuments(),<br/>useKnowledge(), useIndexing()"]
+    D["API Client<br/>(api/client)<br/>━━━━━━━━━<br/>fetch() wrapper with base URL,<br/>error handling, auth headers"]
+    E["FastAPI Backend<br/>:8000"]
+    
+    A --> B --> C --> D --> E
+    
+    style A fill:#e8f4f8,stroke:#4a90e2
+    style B fill:#d4edda,stroke:#28a745
+    style C fill:#fff3cd,stroke:#ffc107
+    style E fill:#4a90e2,stroke:#2e5c8a,color:#fff
 ```
 
 ### 7.3 Standards
@@ -688,8 +685,30 @@ MCP tools are thin wrappers that call the same `VaultService`, `SearchService`, 
 
 ### 8.1 Docker Compose Topology
 
+```mermaid
+graph LR
+    subgraph volumes["Volumes"]
+        pgdata["pgdata"]
+        cache["repo-cache"]
+    end
+    
+    db["db<br/>━━━━━━━━━<br/>pgvector/pgvector:pg16<br/>healthcheck: pg_isready"]
+    backend["backend<br/>━━━━━━━━━<br/>build: Dockerfile.backend<br/>env from .env"]
+    frontend["frontend<br/>━━━━━━━━━<br/>build: Dockerfile.frontend<br/>ports: 3000:80"]
+    
+    db -.->|uses| pgdata
+    backend -.->|uses| cache
+    backend -->|depends_on<br/>service_healthy| db
+    frontend -->|depends_on| backend
+    
+    style volumes fill:#e8e8e8,stroke:#666,stroke-dasharray: 5 5
+    style db fill:#e8f4f8,stroke:#4a90e2
+    style backend fill:#d4edda,stroke:#28a745
+    style frontend fill:#fff3cd,stroke:#ffc107
+```
+
+**YAML:**
 ```yaml
-# Logical service graph
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -765,17 +784,23 @@ Stage 2 — serve:
 
 ## 10. Observability
 
+```mermaid
+flowchart LR
+    A["Request"]
+    B["Middleware<br/>━━━━━━━━━<br/>request_id<br/>timing"]
+    C["structlog JSON<br/>→ stdout<br/>(docker logs)"]
+    
+    A --> B --> C
+    
+    style A fill:#e8f4f8,stroke:#4a90e2
+    style B fill:#d4edda,stroke:#28a745
+    style C fill:#fff3cd,stroke:#ffc107
 ```
-┌─────────┐     ┌───────────────┐     ┌─────────────────┐
-│ Request  │────▶│ Middleware:    │────▶│ structlog JSON  │
-│          │     │ request_id,   │     │ → stdout        │
-│          │     │ timing         │     │ (docker logs)   │
-└─────────┘     └───────────────┘     └─────────────────┘
 
-Health:   GET /api/health  →  { db: "ok", index: "idle", uptime: 3600 }
-Metrics:  Indexing job table tracks throughput and failure rates
-Tracing:  X-Request-ID header propagated through all log entries
-```
+**Observability Features:**
+- **Health:** `GET /api/health` → `{ db: "ok", index: "idle", uptime: 3600 }`
+- **Metrics:** Indexing job table tracks throughput and failure rates
+- **Tracing:** X-Request-ID header propagated through all log entries
 
 ---
 
@@ -825,44 +850,33 @@ On first startup (when `AUTO_SEED_VAULTS=true` and the `vaults` table is empty),
 
 This diagram confirms the onion rule: arrows always point inward.
 
-```
-  ┌─────────────────────────────────────────────────────────────────┐
-  │                                                                 │
-  │   docker-compose.yml   seed_vaults.json                         │
-  │   Dockerfiles          nginx.conf                               │
-  │                          INFRASTRUCTURE                          │
-  │   ┌──────────────────────────────────────────────────────────┐  │
-  │   │                                                          │  │
-  │   │  api/vaults.py          adapters/persistence/            │  │
-  │   │  api/search.py          adapters/docling/                │  │
-  │   │  api/documents.py       adapters/embeddings/             │  │
-  │   │  api/knowledge.py       adapters/git/                    │  │
-  │   │  api/indexing.py        adapters/mcp/                    │  │
-  │   │  api/dependencies.py                                     │  │
-  │   │                                                          │  │
-  │   │                      ADAPTERS                             │  │
-  │   │   ┌───────────────────────────────────────────────────┐  │  │
-  │   │   │                                                   │  │  │
-  │   │   │  application/vault_service.py                     │  │  │
-  │   │   │  application/search_service.py                    │  │  │
-  │   │   │  application/indexing_service.py                  │  │  │
-  │   │   │  application/knowledge_service.py                 │  │  │
-  │   │   │  application/document_service.py                  │  │  │
-  │   │   │                                                   │  │  │
-  │   │   │               APPLICATION                          │  │  │
-  │   │   │   ┌────────────────────────────────────────────┐  │  │  │
-  │   │   │   │                                            │  │  │  │
-  │   │   │   │  domain/entities.py  (Vault, Document, …)  │  │  │  │
-  │   │   │   │  domain/value_objects.py                   │  │  │  │
-  │   │   │   │  domain/protocols.py (VaultRepository, …)  │  │  │  │
-  │   │   │   │  domain/exceptions.py                      │  │  │  │
-  │   │   │   │                                            │  │  │  │
-  │   │   │   │              DOMAIN (core)                  │  │  │  │
-  │   │   │   └────────────────────────────────────────────┘  │  │  │
-  │   │   └───────────────────────────────────────────────────┘  │  │
-  │   └──────────────────────────────────────────────────────────┘  │
-  └─────────────────────────────────────────────────────────────────┘
-
-  Arrow rule:  INFRASTRUCTURE → ADAPTERS → APPLICATION → DOMAIN
-               (outer depends on inner, never the reverse)
+```mermaid
+graph TB
+    subgraph infra["INFRASTRUCTURE"]
+        infraFiles["docker-compose.yml, Dockerfiles<br/>seed_vaults.json, nginx.conf"]
+        
+        subgraph adapters["ADAPTERS"]
+            adaptersFiles["api/vaults.py, api/search.py, api/documents.py<br/>api/knowledge.py, api/indexing.py, api/dependencies.py<br/>adapters/persistence/, adapters/docling/<br/>adapters/embeddings/, adapters/git/, adapters/mcp/"]
+            
+            subgraph application["APPLICATION"]
+                appFiles["application/vault_service.py<br/>application/search_service.py<br/>application/indexing_service.py<br/>application/knowledge_service.py<br/>application/document_service.py"]
+                
+                subgraph domain["DOMAIN (core)"]
+                    domainFiles["domain/entities.py (Vault, Document, …)<br/>domain/value_objects.py<br/>domain/protocols.py (VaultRepository, …)<br/>domain/exceptions.py"]
+                end
+            end
+        end
+    end
+    
+    note["Arrow rule: INFRASTRUCTURE → ADAPTERS → APPLICATION → DOMAIN<br/>(outer depends on inner, never the reverse)"]
+    
+    style infra fill:#f9f9f9,stroke:#333,stroke-width:3px
+    style adapters fill:#e8f4f8,stroke:#4a90e2,stroke-width:2px
+    style application fill:#d4edda,stroke:#28a745,stroke-width:2px
+    style domain fill:#fff3cd,stroke:#ffc107,stroke-width:2px
+    style note fill:#ffebee,stroke:#c62828
+    style infraFiles fill:none,stroke:none
+    style adaptersFiles fill:none,stroke:none
+    style appFiles fill:none,stroke:none
+    style domainFiles fill:none,stroke:none
 ```
