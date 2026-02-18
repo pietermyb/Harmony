@@ -254,13 +254,13 @@ Vaults (registered at runtime):
 
 ### Story 2.1: Git Repository Manager & File Discovery
 
-- [ ] **2.1.1** Create `backend/app/adapters/git/client.py` with class `GitClient` implementing `GitPort` protocol:
+- [x] **2.1.1** Create `backend/app/adapters/git/client.py` with class `GitClient` implementing `GitPort` protocol:
   - `clone_or_pull(repo_url, target_dir, branch)` — clones if not exists, pulls if exists; uses vault's configured branch
   - `get_last_commit_hash(target_dir)` — returns HEAD sha
   - `list_files(target_dir, extensions)` — list indexable files using vault's `file_extensions`
-- [ ] **2.1.2** Use `asyncio.create_subprocess_exec` for non-blocking git operations
-- [ ] **2.1.3** Per-vault cache directory: each vault clones into `{REPO_CACHE_DIR}/{vault.name}/` to isolate repo caches
-- [ ] **2.1.4** Create `backend/app/application/file_discovery.py` — vault-aware file filtering:
+- [x] **2.1.2** Use `asyncio.create_subprocess_exec` for non-blocking git operations
+- [x] **2.1.3** Per-vault cache directory: each vault clones into `{REPO_CACHE_DIR}/{vault.name}/` to isolate repo caches
+- [x] **2.1.4** Create `backend/app/application/file_discovery.py` — vault-aware file filtering:
   - `resolve_latest_versions(repo_dir)` — scan product directories, detect version subdirs, return map of `{product: latest_version_path}` (only used when `vault.version_aware = true`)
   - `filter_indexable_files(files, vault)` — exclude non-content files using `vault.exclude_patterns`:
     - Skip patterns configured per vault (Backbase.io defaults: `_config.adoc`, `_navigation.adoc`, `images/`, `archive/`, `.vale/`, `dependency-component-versions/`, `partials/`)
@@ -269,43 +269,43 @@ Vaults (registered at runtime):
     - `path_based`: `{product}/{version}/{capability}/{platform}/{filename}` → `product`, `version`, `capability`, `platform`, `content_type`
     - `frontmatter`: parse YAML front matter from Markdown files
     - `none`: minimal metadata (file path only)
-- [ ] **2.1.5** Add unit tests in `backend/tests/unit/adapters/test_git_client.py` (mock subprocess)
-- [ ] **2.1.6** Add unit tests in `backend/tests/unit/application/test_file_discovery.py` (test version resolution, exclusion, metadata extraction for multiple strategies)
+- [x] **2.1.5** Add unit tests in `backend/tests/unit/adapters/test_git_client.py` (mock subprocess)
+- [x] **2.1.6** Add unit tests in `backend/tests/unit/application/test_file_discovery.py` (test version resolution, exclusion, metadata extraction for multiple strategies)
 
 ### Story 2.2: Docling Document Processor (AsciiDoc-Focused)
 
-- [ ] **2.2.1** Add `docling` and `docling-core[chunking]` to `requirements.txt`
-- [ ] **2.2.2** Validate Docling AsciiDoc support:
+- [x] **2.2.1** Add `docling` and `docling-core[chunking]` to `requirements.txt`
+- [x] **2.2.2** Validate Docling AsciiDoc support:
   - Test `DocumentConverter` with representative `.adoc` files from the repository
   - Test files with `include::` directives (may need pre-resolution or fallback)
   - If Docling lacks native AsciiDoc support: add `asciidoctor` pre-processing step to convert `.adoc` → HTML, then feed HTML to Docling
-- [ ] **2.2.3** Create `backend/app/adapters/docling/processor.py` with class `DoclingProcessor` implementing `DocProcessorPort` protocol:
+- [x] **2.2.3** Create `backend/app/adapters/docling/processor.py` with class `DoclingProcessor` implementing `DocProcessorPort` protocol:
   - `process_file(file_path) -> list[Chunk]` — convert file using `DocumentConverter`, chunk using `HybridChunker`
   - Internally: (optional AsciiDoc→HTML pre-conversion) → `DoclingDocument` → `HybridChunker` → map to domain `Chunk` value objects
   - Strip AsciiDoc directives that don't carry content value (`:attribute:` lines, `ifdef::` conditionals)
-- [ ] **2.2.4** Configure `DocumentConverter` pipeline options; primary format is AsciiDoc (`.adoc`), with fallback support for HTML, Markdown, PDF
-- [ ] **2.2.5** Handle `include::` directives: either resolve relative includes from the `partials/` directory, or process files as standalone (with graceful fallback for unresolvable includes)
-- [ ] **2.2.6** Handle Docling errors gracefully: log failures, skip unprocessable files, continue pipeline
-- [ ] **2.2.7** Add unit tests in `backend/tests/unit/adapters/test_docling_processor.py` with sample `.adoc` test documents (plain, with tables, with includes, with xref cross-references)
+- [x] **2.2.4** Configure `DocumentConverter` pipeline options; primary format is AsciiDoc (`.adoc`), with fallback support for HTML, Markdown, PDF
+- [x] **2.2.5** Handle `include::` directives: either resolve relative includes from the `partials/` directory, or process files as standalone (with graceful fallback for unresolvable includes)
+- [x] **2.2.6** Handle Docling errors gracefully: log failures, skip unprocessable files, continue pipeline
+- [x] **2.2.7** Add unit tests in `backend/tests/unit/adapters/test_docling_processor.py` with sample `.adoc` test documents (plain, with tables, with includes, with xref cross-references)
 
 ### Story 2.3: Embedding Service (Azure OpenAI via BackbaseGPT Model Proxy)
 
-- [ ] **2.3.1** Add `openai` to `requirements.txt`
-- [ ] **2.3.2** Create `backend/app/adapters/embeddings/azure_openai_embedder.py` with class `AzureOpenAIEmbedder` implementing `EmbeddingPort`:
+- [x] **2.3.1** Add `openai` to `requirements.txt`
+- [x] **2.3.2** Create `backend/app/adapters/embeddings/azure_openai_embedder.py` with class `AzureOpenAIEmbedder` implementing `EmbeddingPort`:
   - `__init__(endpoint, api_key, api_version, deployment)` — initialise `openai.AzureOpenAI` client pointing at BackbaseGPT Model Proxy
   - `embed_text(text: str) -> list[float]` — returns 1536-dim vector via Azure OpenAI embeddings API
   - `embed_batch(texts: list[str]) -> list[list[float]]` — batch embedding (API accepts up to 2048 inputs)
   - Azure API format: `POST {endpoint}/openai/deployments/{deployment}/embeddings?api-version={api_version}` with `Api-Key` header
-- [ ] **2.3.3** Make deployment name configurable via `config.py`:
+- [x] **2.3.3** Make deployment name configurable via `config.py`:
   - `EMBEDDING_DEPLOYMENT` (default: `text-embedding-3-small`, also supports `text-embedding-ada-002`)
   - Both produce 1536-dim vectors
-- [ ] **2.3.4** Add retry logic with exponential backoff for rate limits (429) and transient errors
-- [ ] **2.3.5** Add `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION` to config and `.env.example`
-- [ ] **2.3.6** Add unit tests in `backend/tests/unit/adapters/test_azure_openai_embedder.py` (mock AzureOpenAI client)
+- [x] **2.3.4** Add retry logic with exponential backoff for rate limits (429) and transient errors
+- [x] **2.3.5** Add `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION` to config and `.env.example`
+- [x] **2.3.6** Add unit tests in `backend/tests/unit/adapters/test_azure_openai_embedder.py` (mock AzureOpenAI client)
 
 ### Story 2.4: Indexing Pipeline Orchestrator
 
-- [ ] **2.4.1** Create `backend/app/application/indexing_service.py` with class `IndexingService`:
+- [x] **2.4.1** Create `backend/app/application/indexing_service.py` with class `IndexingService`:
   - Constructor receives `GitPort`, `DocProcessorPort`, `EmbeddingPort`, `DocumentRepository`, **`VaultRepository`**, `FileDiscovery`
   - `run_full_index(vault_id: UUID)` — orchestrates indexing for **a single vault**:
     1. Load vault config from `VaultRepository`
@@ -315,11 +315,11 @@ Vaults (registered at runtime):
     5. For each file: `file_discovery.extract_metadata(path, vault.metadata_extraction)` → `processor.process_file()` → `embedder.embed_batch()` → `repo.save_batch()`
   - `run_incremental_index(vault_id: UUID)` — only process files changed since last commit hash (git diff) for the given vault
   - `_store_chunks(chunks, embeddings, file_path, vault)` — bulk insert with `vault_id` and structured metadata
-- [ ] **2.4.2** Implement batch database inserts (chunks of 100) for performance
-- [ ] **2.4.3** Update `indexing_job` record with progress, status, and `vault_id`
-- [ ] **2.4.4** Add `delete_stale_documents(vault_id, file_paths)` — remove documents for files no longer in the vault's repo or for superseded versions; scoped to the specific vault
-- [ ] **2.4.5** Log indexing summary per vault: vault name, files processed per product, files skipped, errors encountered
-- [ ] **2.4.6** Add integration tests in `backend/tests/integration/test_indexing_pipeline.py` (using test fixtures, testing multi-vault isolation)
+- [x] **2.4.2** Implement batch database inserts (chunks of 100) for performance
+- [x] **2.4.3** Update `indexing_job` record with progress, status, and `vault_id`
+- [x] **2.4.4** Add `delete_stale_documents(vault_id, file_paths)` — remove documents for files no longer in the vault's repo or for superseded versions; scoped to the specific vault
+- [x] **2.4.5** Log indexing summary per vault: vault name, files processed per product, files skipped, errors encountered
+- [x] **2.4.6** Add integration tests in `backend/tests/integration/test_indexing_pipeline.py` (using test fixtures, testing multi-vault isolation)
 
 ---
 

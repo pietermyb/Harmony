@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 import openai
 from tenacity import (
@@ -16,6 +15,15 @@ from tenacity import (
 logger = logging.getLogger(__name__)
 
 BATCH_CHUNK_SIZE = 2048
+
+_RETRY_DECORATOR = retry(
+    retry=retry_if_exception_type(
+        (openai.RateLimitError, openai.APIConnectionError)
+    ),
+    wait=wait_exponential(multiplier=1, min=1, max=60),
+    stop=stop_after_attempt(5),
+    reraise=True,
+)
 
 
 class AzureOpenAIEmbedder:
@@ -33,13 +41,7 @@ class AzureOpenAIEmbedder:
         )
         self._deployment = deployment
 
-    @retry(
-        retry=retry_if_exception_type(
-            (openai.RateLimitError, openai.APIConnectionError)
-        ),
-        wait=wait_exponential(multiplier=1, min=1, max=60),
-        stop=stop_after_attempt(5),
-    )
+    @_RETRY_DECORATOR
     async def embed_text(self, text: str) -> list[float]:
         response = await self._client.embeddings.create(
             input=[text], model=self._deployment
@@ -47,11 +49,18 @@ class AzureOpenAIEmbedder:
         return response.data[0].embedding
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
         all_embeddings: list[list[float]] = []
         for i in range(0, len(texts), BATCH_CHUNK_SIZE):
             chunk = texts[i : i + BATCH_CHUNK_SIZE]
-            response = await self._client.embeddings.create(
-                input=chunk, model=self._deployment
-            )
-            all_embeddings.extend([d.embedding for d in response.data])
+            embeddings = await self._embed_chunk(chunk)
+            all_embeddings.extend(embeddings)
         return all_embeddings
+
+    @_RETRY_DECORATOR
+    async def _embed_chunk(self, texts: list[str]) -> list[list[float]]:
+        response = await self._client.embeddings.create(
+            input=texts, model=self._deployment
+        )
+        return [d.embedding for d in response.data]

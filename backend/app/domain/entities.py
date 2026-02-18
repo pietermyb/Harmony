@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
 
 
 class SourceType(str, enum.Enum):
@@ -41,8 +46,8 @@ class Vault:
     metadata_extraction: MetadataExtraction = MetadataExtraction.NONE
     enabled: bool = True
     id: UUID = field(default_factory=uuid4)
-    created_at: datetime = field(default_factory=datetime.utcnow)
-    updated_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=_utcnow)
+    updated_at: datetime = field(default_factory=_utcnow)
 
 
 @dataclass
@@ -61,8 +66,8 @@ class Document:
     platform: str = ""
     content_type: str = ""
     id: UUID = field(default_factory=uuid4)
-    created_at: datetime = field(default_factory=datetime.utcnow)
-    updated_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=_utcnow)
+    updated_at: datetime = field(default_factory=_utcnow)
 
 
 @dataclass
@@ -74,5 +79,5 @@ class IndexingJob:
     files_total: int = 0
     error_message: str = ""
     id: UUID = field(default_factory=uuid4)
-    started_at: datetime = field(default_factory=datetime.utcnow)
+    started_at: datetime = field(default_factory=_utcnow)
     completed_at: datetime | None = None

@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
-from app.domain.entities import Document, IndexingJob, IndexingStatus
+from app.domain.entities import Document, IndexingJob, IndexingStatus, Vault
 from app.domain.exceptions import IndexingAlreadyRunning, VaultNotFound
 from app.domain.protocols import (
     DocProcessorPort,
@@ -18,6 +17,7 @@ from app.domain.protocols import (
     IndexingJobRepository,
     VaultRepository,
 )
+from app.domain.value_objects import Chunk
 
 from .file_discovery import FileDiscovery
 
@@ -47,17 +47,16 @@ class IndexingService:
         self._file_discovery = file_discovery
         self._repo_cache_dir = repo_cache_dir
 
+    # ------------------------------------------------------------------
+    # Full index
+    # ------------------------------------------------------------------
+
     async def run_full_index(self, vault_id: UUID) -> IndexingJob:
         vault = await self._vault_repo.get_by_id(vault_id)
         if not vault:
             raise VaultNotFound(str(vault_id))
 
-        latest_job = await self._job_repo.get_latest_by_vault(vault_id)
-        if latest_job and latest_job.status == IndexingStatus.RUNNING:
-            raise IndexingAlreadyRunning(vault.name)
-
-        job = IndexingJob(vault_id=vault_id, status=IndexingStatus.RUNNING)
-        job = await self._job_repo.create(job)
+        job = await self._create_job(vault)
 
         try:
             cache_dir = str(Path(self._repo_cache_dir) / vault.name)
@@ -66,76 +65,19 @@ class IndexingService:
             )
             job.commit_sha = commit_sha
 
-            all_files = await self._git.list_files(
-                cache_dir, vault.file_extensions
-            )
-
-            latest_versions = None
-            if vault.version_aware:
-                latest_versions = self._file_discovery.resolve_latest_versions(
-                    cache_dir
-                )
-
-            indexable = self._file_discovery.filter_indexable_files(
-                all_files, vault, latest_versions
-            )
+            indexable = await self._discover_files(vault, cache_dir)
             job.files_total = len(indexable)
             await self._job_repo.update(job)
 
             logger.info(
-                "Indexing vault=%s files=%d (filtered from %d)",
-                vault.name,
-                len(indexable),
-                len(all_files),
+                "Full index vault=%s files=%d", vault.name, len(indexable)
             )
 
             await self._doc_repo.delete_by_vault(vault_id)
-
-            batch: list[Document] = []
-            for file_path in indexable:
-                try:
-                    metadata = self._file_discovery.extract_metadata(
-                        file_path, vault.metadata_extraction, cache_dir
-                    )
-                    chunks = self._processor.process_file(file_path)
-                    if not chunks:
-                        continue
-
-                    texts = [c.text for c in chunks]
-                    embeddings = await self._embedder.embed_batch(texts)
-
-                    for chunk, emb in zip(chunks, embeddings):
-                        doc = Document(
-                            vault_id=vault_id,
-                            file_path=file_path,
-                            title=chunk.heading or Path(file_path).stem,
-                            content=chunk.text,
-                            chunk_index=chunk.index,
-                            source_repo=vault.repo_url or "",
-                            metadata=metadata,
-                            embedding=emb,
-                            product=metadata.get("product", ""),
-                            version=metadata.get("version", ""),
-                            capability=metadata.get("capability", ""),
-                            platform=metadata.get("platform", ""),
-                            content_type=metadata.get("content_type", ""),
-                        )
-                        batch.append(doc)
-
-                    if len(batch) >= BATCH_SIZE:
-                        await self._doc_repo.save_batch(batch)
-                        job.documents_processed += len(batch)
-                        batch = []
-
-                except Exception:
-                    logger.exception("Failed to process file: %s", file_path)
-
-            if batch:
-                await self._doc_repo.save_batch(batch)
-                job.documents_processed += len(batch)
+            job = await self._index_files(indexable, vault, cache_dir, job)
 
             job.status = IndexingStatus.COMPLETED
-            job.completed_at = datetime.utcnow()
+            job.completed_at = datetime.now(UTC)
             logger.info(
                 "Indexing complete vault=%s docs=%d",
                 vault.name,
@@ -145,8 +87,230 @@ class IndexingService:
         except Exception as exc:
             job.status = IndexingStatus.FAILED
             job.error_message = str(exc)
-            job.completed_at = datetime.utcnow()
+            job.completed_at = datetime.now(UTC)
             logger.exception("Indexing failed vault=%s", vault.name)
 
         await self._job_repo.update(job)
+        return job
+
+    # ------------------------------------------------------------------
+    # Incremental index
+    # ------------------------------------------------------------------
+
+    async def run_incremental_index(self, vault_id: UUID) -> IndexingJob:
+        """Only process files changed since the last successful commit."""
+        vault = await self._vault_repo.get_by_id(vault_id)
+        if not vault:
+            raise VaultNotFound(str(vault_id))
+
+        last_job = await self._job_repo.get_latest_by_vault(vault_id)
+        last_sha = (
+            last_job.commit_sha
+            if last_job and last_job.status == IndexingStatus.COMPLETED
+            else ""
+        )
+
+        if not last_sha:
+            logger.info(
+                "No prior successful index for vault=%s, running full index",
+                vault.name,
+            )
+            return await self.run_full_index(vault_id)
+
+        job = await self._create_job(vault)
+
+        try:
+            cache_dir = str(Path(self._repo_cache_dir) / vault.name)
+            commit_sha = await self._git.clone_or_pull(
+                vault.repo_url or "", cache_dir, vault.branch
+            )
+            job.commit_sha = commit_sha
+
+            if commit_sha == last_sha:
+                logger.info("No new commits for vault=%s, skipping", vault.name)
+                job.status = IndexingStatus.COMPLETED
+                job.completed_at = datetime.now(UTC)
+                await self._job_repo.update(job)
+                return job
+
+            changed = await self._git.get_changed_files(
+                cache_dir, last_sha, vault.file_extensions
+            )
+
+            latest_versions = None
+            if vault.version_aware:
+                latest_versions = (
+                    self._file_discovery.resolve_latest_versions(cache_dir)
+                )
+
+            indexable = self._file_discovery.filter_indexable_files(
+                changed, vault, latest_versions
+            )
+            job.files_total = len(indexable)
+            await self._job_repo.update(job)
+
+            logger.info(
+                "Incremental index vault=%s changed=%d indexable=%d",
+                vault.name,
+                len(changed),
+                len(indexable),
+            )
+
+            await self._doc_repo.delete_by_file_paths(
+                vault_id, indexable
+            )
+
+            job = await self._index_files(indexable, vault, cache_dir, job)
+
+            await self.delete_stale_documents(vault_id, cache_dir, vault)
+
+            job.status = IndexingStatus.COMPLETED
+            job.completed_at = datetime.now(UTC)
+            logger.info(
+                "Incremental index complete vault=%s docs=%d",
+                vault.name,
+                job.documents_processed,
+            )
+
+        except Exception as exc:
+            job.status = IndexingStatus.FAILED
+            job.error_message = str(exc)
+            job.completed_at = datetime.now(UTC)
+            logger.exception("Incremental indexing failed vault=%s", vault.name)
+
+        await self._job_repo.update(job)
+        return job
+
+    # ------------------------------------------------------------------
+    # Stale document cleanup
+    # ------------------------------------------------------------------
+
+    async def delete_stale_documents(
+        self, vault_id: UUID, cache_dir: str, vault: Vault
+    ) -> int:
+        """Remove documents whose source files no longer exist or are excluded."""
+        all_files = await self._git.list_files(
+            cache_dir, vault.file_extensions
+        )
+        latest_versions = None
+        if vault.version_aware:
+            latest_versions = self._file_discovery.resolve_latest_versions(
+                cache_dir
+            )
+        current_paths = set(
+            self._file_discovery.filter_indexable_files(
+                all_files, vault, latest_versions
+            )
+        )
+
+        existing_docs = await self._doc_repo.list_documents(
+            offset=0, limit=100_000, vault_id=vault_id
+        )
+        stale_paths = {
+            d.file_path
+            for d in existing_docs
+            if d.file_path not in current_paths and d.source_repo != "manual"
+        }
+
+        if stale_paths:
+            count = await self._doc_repo.delete_by_file_paths(
+                vault_id, list(stale_paths)
+            )
+            logger.info(
+                "Removed %d stale documents from vault=%s", count, vault.name
+            )
+            return count
+        return 0
+
+    # ------------------------------------------------------------------
+    # Private helpers
+    # ------------------------------------------------------------------
+
+    async def _create_job(self, vault: Vault) -> IndexingJob:
+        latest_job = await self._job_repo.get_latest_by_vault(vault.id)
+        if latest_job and latest_job.status == IndexingStatus.RUNNING:
+            raise IndexingAlreadyRunning(vault.name)
+
+        job = IndexingJob(vault_id=vault.id, status=IndexingStatus.RUNNING)
+        return await self._job_repo.create(job)
+
+    async def _discover_files(
+        self, vault: Vault, cache_dir: str
+    ) -> list[str]:
+        all_files = await self._git.list_files(
+            cache_dir, vault.file_extensions
+        )
+
+        latest_versions = None
+        if vault.version_aware:
+            latest_versions = self._file_discovery.resolve_latest_versions(
+                cache_dir
+            )
+
+        return self._file_discovery.filter_indexable_files(
+            all_files, vault, latest_versions
+        )
+
+    async def _index_files(
+        self,
+        files: list[str],
+        vault: Vault,
+        cache_dir: str,
+        job: IndexingJob,
+    ) -> IndexingJob:
+        batch: list[Document] = []
+        files_ok = 0
+        files_err = 0
+
+        for file_path in files:
+            try:
+                metadata = self._file_discovery.extract_metadata(
+                    file_path, vault.metadata_extraction, cache_dir
+                )
+                chunks = self._processor.process_file(file_path)
+                if not chunks:
+                    continue
+
+                texts = [c.text for c in chunks]
+                embeddings = await self._embedder.embed_batch(texts)
+
+                for chunk, emb in zip(chunks, embeddings):
+                    doc = Document(
+                        vault_id=vault.id,
+                        file_path=file_path,
+                        title=chunk.heading or Path(file_path).stem,
+                        content=chunk.text,
+                        chunk_index=chunk.index,
+                        source_repo=vault.repo_url or "",
+                        metadata=metadata,
+                        embedding=emb,
+                        product=metadata.get("product", ""),
+                        version=metadata.get("version", ""),
+                        capability=metadata.get("capability", ""),
+                        platform=metadata.get("platform", ""),
+                        content_type=metadata.get("content_type", ""),
+                    )
+                    batch.append(doc)
+
+                if len(batch) >= BATCH_SIZE:
+                    await self._doc_repo.save_batch(batch)
+                    job.documents_processed += len(batch)
+                    batch = []
+
+                files_ok += 1
+
+            except Exception:
+                files_err += 1
+                logger.exception("Failed to process file: %s", file_path)
+
+        if batch:
+            await self._doc_repo.save_batch(batch)
+            job.documents_processed += len(batch)
+
+        logger.info(
+            "Indexed vault=%s ok=%d errors=%d",
+            vault.name,
+            files_ok,
+            files_err,
+        )
         return job

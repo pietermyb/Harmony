@@ -66,6 +66,9 @@ class GitPort(Protocol):
     async def list_files(
         self, target_dir: str, extensions: list[str]
     ) -> list[str]: ...
+    async def get_changed_files(
+        self, target_dir: str, since_commit: str, extensions: list[str]
+    ) -> list[str]: ...
 
 
 class IndexingJobRepository(Protocol):
