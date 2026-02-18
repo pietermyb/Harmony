@@ -165,3 +165,38 @@ export interface MemoryContext {
   memory: string;
   score: number;
 }
+
+// Graph types
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: "product" | "capability" | "platform" | "file" | "folder";
+  count?: number;
+  product?: string;
+  full_path?: string;
+}
+
+export interface GraphEdge {
+  from: string;
+  to: string;
+  type: "has_capability" | "supports_platform" | "contains" | "related";
+}
+
+export interface GraphRelationships {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  total_documents: number;
+  relationship_type: string;
+}
+
+export interface GraphStats {
+  total_documents: number;
+  unique_products: number;
+  unique_capabilities: number;
+  unique_platforms: number;
+  unique_content_types: number;
+  products: string[];
+  capabilities: string[];
+  platforms: string[];
+  content_types: string[];
+}

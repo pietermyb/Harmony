@@ -35,6 +35,7 @@ class IndexingService:
         job_repo: IndexingJobRepository,
         file_discovery: FileDiscovery,
         repo_cache_dir: str = "/data/repo-cache",
+        session = None,
     ) -> None:
         self._git = git
         self._processor = processor
@@ -44,6 +45,7 @@ class IndexingService:
         self._job_repo = job_repo
         self._file_discovery = file_discovery
         self._repo_cache_dir = repo_cache_dir
+        self._session = session
 
     # ------------------------------------------------------------------
     # Full index
@@ -55,6 +57,10 @@ class IndexingService:
             raise VaultNotFound(str(vault_id))
 
         job = await self._create_job(vault)
+        
+        # Commit immediately so job is visible in UI
+        if self._session:
+            await self._session.commit()
 
         try:
             cache_dir = str(Path(self._repo_cache_dir) / vault.name)
@@ -81,6 +87,10 @@ class IndexingService:
             indexable = await self._discover_files(vault, cache_dir)
             job.files_total = len(indexable)
             await self._job_repo.update(job)
+            
+            # Commit so UI sees file count
+            if self._session:
+                await self._session.commit()
 
             logger.info("Full index vault=%s files=%d", vault.name, len(indexable))
 
@@ -131,6 +141,10 @@ class IndexingService:
             return await self.run_full_index(vault_id)
 
         job = await self._create_job(vault)
+        
+        # Commit immediately so job is visible in UI
+        if self._session:
+            await self._session.commit()
 
         try:
             cache_dir = str(Path(self._repo_cache_dir) / vault.name)
@@ -326,6 +340,10 @@ class IndexingService:
                 if len(batch) >= BATCH_SIZE:
                     await self._doc_repo.save_batch(batch)
                     job.documents_processed += len(batch)
+                    await self._job_repo.update(job)
+                    # Commit periodically so UI sees progress
+                    if self._session:
+                        await self._session.commit()
                     batch = []
 
                 files_ok += 1

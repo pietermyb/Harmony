@@ -3,6 +3,8 @@ import type {
   CreateVaultRequest,
   DocumentItem,
   DocumentStats,
+  GraphRelationships,
+  GraphStats,
   HealthResponse,
   IndexingJob,
   MemorySearchResponse,
@@ -110,4 +112,15 @@ export const api = {
       { method: "DELETE" },
     ),
   getMemoryStats: () => request<MemoryStatsResponse>("/memory/stats"),
+
+  // Graph
+  getGraphRelationships: (vaultId?: string, relationshipType = "all", limit = 500) => {
+    const params = new URLSearchParams({ relationship_type: relationshipType, limit: String(limit) });
+    if (vaultId) params.set("vault_id", vaultId);
+    return request<GraphRelationships>(`/graph/relationships?${params}`);
+  },
+  getGraphStats: (vaultId?: string) => {
+    const params = vaultId ? `?vault_id=${vaultId}` : "";
+    return request<GraphStats>(`/graph/stats${params}`);
+  },
 };

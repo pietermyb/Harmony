@@ -32,6 +32,7 @@ async def start_indexing_task(vault_id: UUID) -> None:
         try:
             service = _build_indexing_service(session)
             await service.run_full_index(vault_id)
+            # Final commit for completion status
             await session.commit()
         except Exception:
             await session.rollback()
@@ -71,4 +72,5 @@ def _build_indexing_service(session):
         job_repo=IndexingJobRepositoryPG(session),
         file_discovery=FileDiscovery(),
         repo_cache_dir=settings.REPO_CACHE_DIR,
+        session=session,
     )
