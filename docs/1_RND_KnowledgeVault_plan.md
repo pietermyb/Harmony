@@ -443,24 +443,24 @@ Vaults (registered at runtime):
 
 ### Story 4.1: MCP Server Setup with fastapi-mcp
 
-- [ ] **4.1.1** Add `fastapi-mcp` to `requirements.txt`
-- [ ] **4.1.2** Create `backend/app/adapters/mcp/server.py`:
+- [x] **4.1.1** Add `fastapi-mcp` to `requirements.txt`
+- [x] **4.1.2** Create `backend/app/adapters/mcp/server.py`:
   - Import FastAPI app
   - Create `FastApiMCP(app, name="knowledge-vault", description="RnD Knowledge Vault — multi-vault knowledge platform")`
   - Mount with `mcp.mount_http()` — exposes at `/mcp`
-- [ ] **4.1.3** Verify MCP endpoint is accessible at `http://localhost:8000/mcp`
+- [x] **4.1.3** Verify MCP endpoint is accessible at `http://localhost:8000/mcp`
 
 ### Story 4.2: MCP Tools Implementation
 
-- [ ] **4.2.1** Create `backend/app/adapters/mcp/tools.py` — define custom MCP tools (thin wrappers calling application services):
+- [x] **4.2.1** Create `backend/app/adapters/mcp/tools.py` — define custom MCP tools (thin wrappers calling application services):
   - `search_knowledge(query: str, top_k: int = 5, vault_names?: list[str], product?: str, capability?: str)` — semantic search with optional **vault scoping** and faceted filters; defaults to all enabled vaults
   - `get_document(document_id: str)` — retrieve full chunk content by ID (includes vault context)
   - **`list_vaults()`** — list all registered vaults with document counts and last index status
   - `list_products(vault_name?: str)` — list all indexed products with document counts, optionally filtered by vault
   - `list_sources(vault_name?: str, product?: str)` — list all indexed source files with chunk counts
   - `get_indexing_status(vault_name?: str)` — return indexing status (for a vault, or across all vaults)
-- [ ] **4.2.2** Register tools with the MCP server
-- [ ] **4.2.3** Add MCP client config example for Cursor IDE in `docs/mcp-config.json`:
+- [x] **4.2.2** Register tools with the MCP server
+- [x] **4.2.3** Add MCP client config example for Cursor IDE in `docs/mcp-config.json`:
   ```json
   {
     "mcpServers": {
@@ -470,8 +470,8 @@ Vaults (registered at runtime):
     }
   }
   ```
-- [ ] **4.2.4** Test MCP tools using an MCP client or curl (verify cross-vault and single-vault search)
-
+- [x] **4.2.4** Test MCP tools using an MCP client or curl (verify cross-vault and single-vault search)
+- [x] **4.2.5** Add MCP Install buttons for Cursor and VS Code. These must be on the UI under Settings > MCP.
 ---
 
 ## Phase 5 — React Frontend

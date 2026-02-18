@@ -53,6 +53,14 @@ class DocumentRepository(Protocol):
         limit: int = 10,
     ) -> list[dict[str, str]]: ...
     async def count(self, vault_id: UUID | None = None) -> int: ...
+    async def list_products(
+        self, vault_ids: list[UUID] | None = None
+    ) -> list[dict[str, Any]]: ...
+    async def list_sources(
+        self,
+        vault_ids: list[UUID] | None = None,
+        product: str | None = None,
+    ) -> list[dict[str, Any]]: ...
 
 
 class EmbeddingPort(Protocol):

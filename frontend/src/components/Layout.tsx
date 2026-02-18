@@ -35,6 +35,21 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="px-3 pb-2">
+          <NavLink
+            to="/settings"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-indigo-600 text-white"
+                  : "text-gray-300 hover:bg-gray-800 hover:text-white"
+              }`
+            }
+          >
+            <span className="text-base">⚙️</span>
+            Settings
+          </NavLink>
+        </div>
         <div className="px-5 py-4 border-t border-gray-800 text-xs text-gray-500">
           v0.1.0
         </div>

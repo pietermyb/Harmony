@@ -201,6 +201,54 @@ class DocumentRepositoryPG:
             for row in result.all()
         ]
 
+    async def list_products(
+        self, vault_ids: list[UUID] | None = None
+    ) -> list[dict[str, Any]]:
+        stmt = (
+            select(
+                DocumentModel.product,
+                func.count(DocumentModel.id).label("document_count"),
+            )
+            .where(DocumentModel.product != "")
+            .group_by(DocumentModel.product)
+            .order_by(func.count(DocumentModel.id).desc())
+        )
+        if vault_ids:
+            stmt = stmt.where(DocumentModel.vault_id.in_(vault_ids))
+        result = await self._session.execute(stmt)
+        return [
+            {"product": row[0], "document_count": row[1]}
+            for row in result.all()
+        ]
+
+    async def list_sources(
+        self,
+        vault_ids: list[UUID] | None = None,
+        product: str | None = None,
+    ) -> list[dict[str, Any]]:
+        stmt = (
+            select(
+                DocumentModel.file_path,
+                DocumentModel.product,
+                func.count(DocumentModel.id).label("chunk_count"),
+            )
+            .group_by(DocumentModel.file_path, DocumentModel.product)
+            .order_by(DocumentModel.file_path)
+        )
+        if vault_ids:
+            stmt = stmt.where(DocumentModel.vault_id.in_(vault_ids))
+        if product:
+            stmt = stmt.where(DocumentModel.product == product)
+        result = await self._session.execute(stmt)
+        return [
+            {
+                "file_path": row[0],
+                "product": row[1],
+                "chunk_count": row[2],
+            }
+            for row in result.all()
+        ]
+
     async def count(self, vault_id: UUID | None = None) -> int:
         stmt = select(func.count(DocumentModel.id))
         if vault_id:
