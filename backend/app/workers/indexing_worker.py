@@ -62,7 +62,9 @@ async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
     async with async_session_factory() as session:
         try:
             service = _build_indexing_service(
-                session, is_cancelled=lambda: is_vault_cancelled(vault_id)
+                session,
+                is_cancelled=lambda: is_vault_cancelled(vault_id),
+                is_paused=lambda: is_vault_paused(vault_id),
             )
             await service.run_full_index(vault_id, resume=resume)
             # Final commit for completion status
@@ -81,7 +83,7 @@ def is_vault_indexing(vault_id: UUID) -> bool:
     return vault_id in _running_vaults
 
 
-def _build_indexing_service(session, is_cancelled=None):
+def _build_indexing_service(session, is_cancelled=None, is_paused=None):
     """Build an IndexingService with fresh adapter instances using the provided session."""
     from app.adapters.docling.processor import DoclingProcessor
     from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder
@@ -116,5 +118,5 @@ def _build_indexing_service(session, is_cancelled=None):
             deployment=settings.CLASSIFICATION_DEPLOYMENT,
         ),
         is_cancelled=is_cancelled,
-        is_paused=lambda: is_vault_paused(vault_id),
+        is_paused=is_paused,
     )
