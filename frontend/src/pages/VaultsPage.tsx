@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type {
+  ApiAuthType,
   ClassificationResult,
   CreateVaultRequest,
   DocumentItem,
@@ -231,6 +232,7 @@ function VaultEditForm({
     name: vault.name,
     description: vault.description,
     branch: vault.branch,
+    repo_url: vault.repo_url ?? "",
     file_extensions: vault.file_extensions.join(", "),
     exclude_patterns: vault.exclude_patterns.join(", "),
     docs_base_url: vault.docs_base_url ?? "",
@@ -238,24 +240,56 @@ function VaultEditForm({
     metadata_extraction: vault.metadata_extraction,
     version_aware: vault.version_aware,
     enabled: vault.enabled,
+    github_token: "",
+    api_base_url: vault.api_base_url ?? "",
+    api_spec_url: vault.api_spec_url ?? "/openapi.json",
+    api_auth_type: vault.api_auth_type ?? "none",
+    api_auth_username: vault.api_auth_username ?? "",
+    api_auth_password: "",
+    api_auth_token: "",
+    api_endpoints: (vault.api_endpoints ?? []).join(", "),
+    api_exclude_endpoints: (vault.api_exclude_endpoints ?? []).join(", "),
+    api_timeout: vault.api_timeout ?? 30,
   });
   const [saving, setSaving] = useState(false);
+  const [showToken, setShowToken] = useState(false);
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const updated = await api.updateVault(vault.id, {
+      const payload: Record<string, unknown> = {
         name: form.name,
         description: form.description,
-        branch: form.branch,
-        file_extensions: form.file_extensions.split(",").map((s) => s.trim()).filter(Boolean),
-        exclude_patterns: form.exclude_patterns.split(",").map((s) => s.trim()).filter(Boolean),
-        docs_base_url: form.docs_base_url || undefined,
-        local_path: form.local_path || undefined,
-        metadata_extraction: form.metadata_extraction,
-        version_aware: form.version_aware,
         enabled: form.enabled,
-      });
+      };
+
+      if (vault.source_type === "api") {
+        payload.api_base_url = form.api_base_url;
+        payload.api_spec_url = form.api_spec_url;
+        payload.api_auth_type = form.api_auth_type;
+        payload.api_auth_username = form.api_auth_username;
+        const endpoints = form.api_endpoints.split(",").map((s) => s.trim()).filter(Boolean);
+        payload.api_endpoints = endpoints.length ? endpoints : null;
+        const excludeEndpoints = form.api_exclude_endpoints.split(",").map((s) => s.trim()).filter(Boolean);
+        payload.api_exclude_endpoints = excludeEndpoints;
+        payload.api_timeout = form.api_timeout;
+        if (form.api_auth_password) payload.api_auth_password = form.api_auth_password;
+        if (form.api_auth_token) payload.api_auth_token = form.api_auth_token;
+      } else {
+        payload.branch = form.branch;
+        payload.file_extensions = form.file_extensions.split(",").map((s) => s.trim()).filter(Boolean);
+        payload.exclude_patterns = form.exclude_patterns.split(",").map((s) => s.trim()).filter(Boolean);
+        payload.docs_base_url = form.docs_base_url || undefined;
+        payload.local_path = form.local_path || undefined;
+        payload.metadata_extraction = form.metadata_extraction;
+        payload.version_aware = form.version_aware;
+        if (vault.source_type === "git" || vault.source_type === "github") {
+          payload.repo_url = form.repo_url;
+        }
+        if (form.github_token) payload.github_token = form.github_token;
+      }
+
+      const updated = await api.updateVault(vault.id, payload as Partial<Vault>);
       toast("Vault updated", "success");
       onSaved(updated);
     } catch (err) {
@@ -276,13 +310,112 @@ function VaultEditForm({
           <label className="block text-xs font-medium text-text-secondary mb-1">Description</label>
           <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={fieldClass} placeholder="Optional description" />
         </div>
+
+        {/* ── Git / GitHub fields ── */}
         {(vault.source_type === "git" || vault.source_type === "github") && (
+          <>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Repository URL</label>
+              <input type="text" value={form.repo_url} onChange={(e) => setForm({ ...form, repo_url: e.target.value })} className={fieldClass} placeholder={vault.source_type === "github" ? "https://github.com/org/repo" : "git@github.com:org/repo.git"} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Branch</label>
+              <input type="text" value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })} className={fieldClass} placeholder="e.g. main" />
+            </div>
+          </>
+        )}
+        {vault.source_type === "github" && (
           <div className="col-span-2">
-            <label className="block text-xs font-medium text-text-secondary mb-1">Branch</label>
-            <input type="text" value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })} className={fieldClass} placeholder="e.g. main" />
+            <label className="block text-xs font-medium text-text-secondary mb-1">
+              Personal Access Token
+              {vault.github_token_set && <span className="ml-1.5 text-text-muted font-normal">(set — leave blank to keep)</span>}
+            </label>
+            <div className="relative">
+              <input
+                type={showToken ? "text" : "password"}
+                value={form.github_token}
+                onChange={(e) => setForm({ ...form, github_token: e.target.value })}
+                className={`${fieldClass} pr-16`}
+                placeholder={vault.github_token_set ? "••••••" : "ghp_xxxxxxxxxxxx"}
+                autoComplete="off"
+              />
+              <button type="button" onClick={() => setShowToken((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-secondary px-1 py-0.5">
+                {showToken ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
         )}
-        {vault.source_type !== "api" && (
+
+        {/* ── API source fields ── */}
+        {vault.source_type === "api" && (
+          <>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Base URL</label>
+              <input type="url" value={form.api_base_url} onChange={(e) => setForm({ ...form, api_base_url: e.target.value })} className={fieldClass} placeholder="https://api.example.com" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">OpenAPI Spec Path</label>
+              <input type="text" value={form.api_spec_url} onChange={(e) => setForm({ ...form, api_spec_url: e.target.value })} className={fieldClass} placeholder="/openapi.json" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Authentication</label>
+              <select value={form.api_auth_type} onChange={(e) => setForm({ ...form, api_auth_type: e.target.value as ApiAuthType })} aria-label="API authentication type" className={fieldClass}>
+                <option value="none">None</option>
+                <option value="basic">Basic (username / password)</option>
+                <option value="bearer">Bearer token</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Timeout (seconds)</label>
+              <input type="number" value={form.api_timeout} onChange={(e) => setForm({ ...form, api_timeout: parseFloat(e.target.value) || 30 })} className={fieldClass} min={1} max={300} placeholder="30" />
+            </div>
+            {form.api_auth_type === "basic" && (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Username</label>
+                  <input type="text" value={form.api_auth_username} onChange={(e) => setForm({ ...form, api_auth_username: e.target.value })} className={fieldClass} autoComplete="off" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">
+                    Password
+                    {vault.api_auth_token_set && <span className="ml-1.5 text-text-muted font-normal">(set — leave blank to keep)</span>}
+                  </label>
+                  <div className="relative">
+                    <input type={showToken ? "text" : "password"} value={form.api_auth_password} onChange={(e) => setForm({ ...form, api_auth_password: e.target.value })} className={`${fieldClass} pr-16`} autoComplete="new-password" />
+                    <button type="button" onClick={() => setShowToken((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-secondary px-1 py-0.5">
+                      {showToken ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+            {form.api_auth_type === "bearer" && (
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Bearer Token
+                  {vault.api_auth_token_set && <span className="ml-1.5 text-text-muted font-normal">(set — leave blank to keep)</span>}
+                </label>
+                <div className="relative">
+                  <input type={showToken ? "text" : "password"} value={form.api_auth_token} onChange={(e) => setForm({ ...form, api_auth_token: e.target.value })} className={`${fieldClass} pr-16`} placeholder="eyJ..." autoComplete="off" />
+                  <button type="button" onClick={() => setShowToken((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-secondary px-1 py-0.5">
+                    {showToken ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="col-span-2">
+              <label className="block text-xs font-medium text-text-secondary mb-1">Endpoint Allowlist <span className="text-text-muted font-normal">(comma-separated, empty = all)</span></label>
+              <input type="text" value={form.api_endpoints} onChange={(e) => setForm({ ...form, api_endpoints: e.target.value })} className={fieldClass} placeholder="/products, /features" />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-medium text-text-secondary mb-1">Endpoint Excludes <span className="text-text-muted font-normal">(comma-separated)</span></label>
+              <input type="text" value={form.api_exclude_endpoints} onChange={(e) => setForm({ ...form, api_exclude_endpoints: e.target.value })} className={fieldClass} placeholder="/api/search, /api/internal" />
+            </div>
+          </>
+        )}
+
+        {/* ── File-based vault fields (non-API) ── */}
+        {vault.source_type !== "api" && vault.source_type !== "manual" && (
           <>
             <div className="col-span-2">
               <label className="block text-xs font-medium text-text-secondary mb-1">File Extensions (comma-separated)</label>
@@ -294,13 +427,13 @@ function VaultEditForm({
             </div>
           </>
         )}
-        {vault.source_type !== "api" && (
+        {vault.source_type !== "api" && vault.source_type !== "manual" && (
           <div className="col-span-2">
             <label className="block text-xs font-medium text-text-secondary mb-1">Docs Base URL</label>
             <input type="text" value={form.docs_base_url} onChange={(e) => setForm({ ...form, docs_base_url: e.target.value })} className={fieldClass} placeholder="https://docs.example.com" />
           </div>
         )}
-        {vault.source_type !== "api" && (
+        {vault.source_type !== "api" && vault.source_type !== "manual" && (
           <div className="col-span-2">
             <label className="block text-xs font-medium text-text-secondary mb-1">Local Path</label>
             <input type="text" value={form.local_path} onChange={(e) => setForm({ ...form, local_path: e.target.value })} className={fieldClass} placeholder="/data/repo-cache/my-vault  (overrides name-based path)" />
@@ -310,7 +443,7 @@ function VaultEditForm({
             </p>
           </div>
         )}
-        {vault.source_type !== "api" && (
+        {vault.source_type !== "api" && vault.source_type !== "manual" && (
           <>
             <div>
               <label className="block text-xs font-medium text-text-secondary mb-1">Metadata Extraction</label>
