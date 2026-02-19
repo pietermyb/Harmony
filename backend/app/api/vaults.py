@@ -372,7 +372,12 @@ async def upload_documents(
 
         if has_classification:
             sidecar = upload_dir / (Path(filename).stem + ".classify.json")
-            sidecar.write_text(json.dumps(classification, ensure_ascii=False))
+            sidecar_json = json.dumps(classification, ensure_ascii=False)
+            sidecar.write_text(sidecar_json)
+            logger.info(
+                "Wrote classification sidecar vault=%s path=%s size=%d",
+                vault.name, sidecar, len(sidecar_json),
+            )
 
     if auto_index and uploaded and not is_vault_indexing(vault_id):
         asyncio.create_task(start_indexing_task(vault_id, resume=False))
@@ -413,6 +418,6 @@ async def list_uploads(
             "suffix": f.suffix.lower(),
         }
         for f in sorted(upload_dir.iterdir())
-        if f.is_file()
+        if f.is_file() and not f.name.endswith(".classify.json")
     ]
     return {"vault_id": str(vault_id), "files": files, "total": len(files)}

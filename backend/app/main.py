@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.adapters.mcp.server import setup_mcp
 from app.adapters.memory import create_mem0_client, set_mem0_client
 from app.adapters.persistence.database import async_session_factory, init_db
+from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.adapters.persistence.vault_repo import VaultRepositoryPG
 from app.api import api_router
 from app.config import settings
@@ -38,6 +39,8 @@ async def lifespan(app: FastAPI):
     if mem0_client:
         logger.info("mem0 memory layer initialised")
 
+    await _recover_stuck_jobs()
+
     seeded_vault_ids: list[UUID] = []
     if settings.AUTO_SEED_VAULTS:
         seeded_vault_ids = await _seed_default_vaults()
@@ -50,6 +53,36 @@ async def lifespan(app: FastAPI):
 
     yield
     logger.info("Shutting down Knowledge Vault")
+
+
+async def _recover_stuck_jobs() -> None:
+    """On startup, mark any jobs left in 'running' or 'pending' state as failed.
+
+    These are orphaned jobs from a previous process that was killed or
+    restarted mid-indexing. They will never complete on their own.
+    """
+    from app.domain.entities import IndexingStatus
+    from sqlalchemy import text
+
+    async with async_session_factory() as session:
+        result = await session.execute(
+            text(
+                "UPDATE indexing_jobs SET status = 'failed', "
+                "error_message = 'Interrupted — server restarted while indexing was in progress. Re-trigger indexing to resume.', "
+                "completed_at = NOW() "
+                "WHERE status IN ('running', 'pending') "
+                "RETURNING id, vault_id"
+            )
+        )
+        recovered = result.fetchall()
+        await session.commit()
+
+    if recovered:
+        logger.warning(
+            "Recovered stuck indexing jobs on startup",
+            count=len(recovered),
+            job_ids=[str(r.id) for r in recovered],
+        )
 
 
 async def _seed_default_vaults() -> list[UUID]:

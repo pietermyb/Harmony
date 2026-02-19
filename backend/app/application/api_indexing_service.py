@@ -182,12 +182,15 @@ class ApiIndexingService:
         except Exception as exc:
             logger.exception("API indexing failed for vault %s", vault_id)
             job.status = IndexingStatus.FAILED
-            job.error_message = str(exc)
+            job.error_message = str(exc)[:1000]
+            job.current_file = ""
             job.completed_at = datetime.now(UTC)
-            await self._job_repo.update(job)
-            if self._session:
-                await self._session.commit()
-            raise
+            try:
+                await self._job_repo.update(job)
+                if self._session:
+                    await self._session.commit()
+            except Exception:
+                logger.exception("Could not persist FAILED status for vault %s", vault_id)
 
         return job
 
@@ -196,6 +199,11 @@ class ApiIndexingService:
     # ------------------------------------------------------------------
 
     async def _create_job(self, vault: Vault) -> IndexingJob:
+        latest_job = await self._job_repo.get_latest_by_vault(vault.id)
+        if latest_job and latest_job.status in (IndexingStatus.RUNNING, IndexingStatus.PENDING):
+            from app.domain.exceptions import IndexingAlreadyRunning
+            raise IndexingAlreadyRunning(vault.name)
+
         job = IndexingJob(vault_id=vault.id, status=IndexingStatus.PENDING)
         return await self._job_repo.create(job)
 
@@ -226,6 +234,9 @@ class ApiIndexingService:
         pending_docs: list[Document] = []
         total_docs = 0
 
+        fetch_errors = 0
+        embed_errors = 0
+
         for idx, path in enumerate(paths):
             if self._is_cancelled():
                 job.status = IndexingStatus.FAILED
@@ -247,10 +258,13 @@ class ApiIndexingService:
             job.current_file = path
             job.files_processed = idx
             await self._job_repo.update(job)
+            if self._session:
+                await self._session.commit()
 
             try:
                 response = await fetcher.fetch_endpoint(base_url, path)
             except Exception as exc:
+                fetch_errors += 1
                 logger.warning("Failed to fetch %s%s: %s", base_url, path, exc)
                 continue
 
@@ -258,8 +272,12 @@ class ApiIndexingService:
             pending_docs.extend(docs)
 
             if len(pending_docs) >= BATCH_SIZE:
-                saved = await self._embed_and_save(pending_docs)
-                total_docs += saved
+                try:
+                    saved = await self._embed_and_save(pending_docs)
+                    total_docs += saved
+                except Exception as exc:
+                    embed_errors += 1
+                    logger.warning("Failed to embed batch at %s: %s", path, exc)
                 pending_docs = []
                 job.documents_processed = total_docs
                 await self._job_repo.update(job)
@@ -268,23 +286,31 @@ class ApiIndexingService:
                 await asyncio.sleep(_INTER_BATCH_DELAY)
 
         if pending_docs:
-            saved = await self._embed_and_save(pending_docs)
-            total_docs += saved
+            try:
+                saved = await self._embed_and_save(pending_docs)
+                total_docs += saved
+            except Exception as exc:
+                embed_errors += 1
+                logger.warning("Failed to embed final batch: %s", exc)
 
         job.status = IndexingStatus.COMPLETED
         job.documents_processed = total_docs
         job.files_processed = len(paths)
         job.current_file = ""
         job.completed_at = datetime.now(UTC)
+        if fetch_errors or embed_errors:
+            job.error_message = f"Completed with {fetch_errors} fetch error(s), {embed_errors} embed error(s)"
         await self._job_repo.update(job)
         if self._session:
             await self._session.commit()
 
         logger.info(
-            "API indexing complete for vault %s: %d documents from %d endpoints",
+            "API indexing complete for vault %s: %d documents from %d endpoints (fetch_errors=%d, embed_errors=%d)",
             vault.id,
             total_docs,
             len(paths),
+            fetch_errors,
+            embed_errors,
         )
 
     async def _embed_and_save(self, docs: list[Document]) -> int:

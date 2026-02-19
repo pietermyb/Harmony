@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+.mypy_cache/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.eggs/
+backend/.venv/
+backend/venv/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+.next/
+
+# Git repos / large data
+git_root/
+documentation/
+.git/
+
+# Docker volumes / data
+pgdata/
+repo-cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# IDE & editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.specstory/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docs (not needed in containers)
+docs/

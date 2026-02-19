@@ -27,6 +27,11 @@ logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 20  # Reduced for better memory management
 
+UPLOAD_ALL_SUFFIXES = {
+    ".md", ".txt", ".pdf", ".docx", ".doc",
+    ".html", ".htm", ".adoc", ".csv", ".pptx", ".xlsx",
+}
+
 
 class IndexingService:
     def __init__(
@@ -384,7 +389,11 @@ class IndexingService:
         return await self._job_repo.create(job)
 
     async def _discover_files(self, vault: Vault, cache_dir: str) -> list[str]:
-        all_files = await self._git.list_files(cache_dir, vault.file_extensions)
+        if vault.source_type.value == "upload":
+            extensions = list(UPLOAD_ALL_SUFFIXES)
+        else:
+            extensions = vault.file_extensions
+        all_files = await self._git.list_files(cache_dir, extensions)
 
         latest_versions = None
         if vault.version_aware:
