@@ -208,6 +208,12 @@ class ApiIndexingService:
         return await self._job_repo.create(job)
 
     async def _run(self, vault: Vault, job: IndexingJob) -> None:
+        deleted = await self._doc_repo.delete_by_vault(vault.id)
+        if deleted:
+            logger.info("Cleared %d existing documents for API vault %s before re-index", deleted, vault.id)
+            if self._session:
+                await self._session.commit()
+
         fetcher = ApiSpecFetcher(
             auth_type=vault.api_auth_type,
             username=vault.api_auth_username,
@@ -292,6 +298,8 @@ class ApiIndexingService:
                 except Exception as exc:
                     embed_errors += 1
                     logger.warning("Failed to embed batch at %s: %s", path, exc)
+                    if self._session:
+                        await self._session.rollback()
                 pending_docs = []
                 job.documents_processed = total_docs
                 await self._job_repo.update(job)
@@ -306,6 +314,8 @@ class ApiIndexingService:
             except Exception as exc:
                 embed_errors += 1
                 logger.warning("Failed to embed final batch: %s", exc)
+                if self._session:
+                    await self._session.rollback()
 
         job.status = IndexingStatus.COMPLETED
         job.documents_processed = total_docs

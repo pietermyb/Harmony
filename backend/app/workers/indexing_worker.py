@@ -84,6 +84,21 @@ async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
         except Exception:
             await session.rollback()
             logger.exception("Indexing task failed for vault %s", vault_id)
+            try:
+                from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
+                from app.domain.entities import IndexingStatus
+                from datetime import UTC, datetime
+
+                job_repo = IndexingJobRepositoryPG(session)
+                job = await job_repo.get_latest_by_vault(vault_id)
+                if job and job.status in (IndexingStatus.RUNNING, IndexingStatus.PENDING):
+                    job.status = IndexingStatus.FAILED
+                    job.error_message = "Indexing task crashed — check server logs for details."
+                    job.completed_at = datetime.now(UTC)
+                    await job_repo.update(job)
+                    await session.commit()
+            except Exception:
+                logger.exception("Could not mark job as failed for vault %s", vault_id)
         finally:
             _cancelled_vaults.discard(vault_id)
             _paused_vaults.discard(vault_id)
