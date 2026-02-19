@@ -113,7 +113,7 @@ def _to_entity(model: VaultModel) -> Vault:
         source_type=SourceType(model.source_type),
         repo_url=model.repo_url,
         branch=model.branch,
-        file_extensions=model.file_extensions or [".adoc"],
+        file_extensions=model.file_extensions if model.file_extensions is not None else [".adoc"],
         exclude_patterns=model.exclude_patterns or [],
         version_aware=model.version_aware,
         metadata_extraction=MetadataExtraction(model.metadata_extraction),

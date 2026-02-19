@@ -208,22 +208,54 @@ export default function VaultDetailPanel({ vault, onClose, onUpdated, onDeleted 
                       <p className="text-text-primary font-mono text-xs break-all">{vault.repo_url}</p>
                     </div>
                   )}
-                  <div>
-                    <p className="text-text-muted text-xs">File Extensions</p>
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {vault.file_extensions.map((ext) => (
-                        <span key={ext} className="bg-accent-muted text-accent-hover text-xs px-1.5 py-0.5 rounded">{ext}</span>
-                      ))}
+                  {vault.source_type === "api" && vault.api_base_url && (
+                    <div className="col-span-2">
+                      <p className="text-text-muted text-xs">Base URL</p>
+                      <p className="text-text-primary font-mono text-xs break-all">{vault.api_base_url}</p>
                     </div>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs">Metadata Extraction</p>
-                    <p className="text-text-primary capitalize">{vault.metadata_extraction.replace("_", " ")}</p>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs">Version Aware</p>
-                    <p className="text-text-primary">{vault.version_aware ? "Yes" : "No"}</p>
-                  </div>
+                  )}
+                  {vault.source_type === "api" && vault.api_spec_url && (
+                    <div>
+                      <p className="text-text-muted text-xs">OpenAPI Spec</p>
+                      <p className="text-text-primary font-mono text-xs">{vault.api_spec_url}</p>
+                    </div>
+                  )}
+                  {vault.source_type === "api" && (
+                    <div>
+                      <p className="text-text-muted text-xs">Auth</p>
+                      <p className="text-text-primary capitalize">{vault.api_auth_type ?? "none"}</p>
+                    </div>
+                  )}
+                  {vault.source_type === "api" && vault.api_endpoints && vault.api_endpoints.length > 0 && (
+                    <div className="col-span-2">
+                      <p className="text-text-muted text-xs">Endpoint Allowlist</p>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {vault.api_endpoints.map((p) => (
+                          <span key={p} className="bg-accent-muted text-accent-hover text-xs px-1.5 py-0.5 rounded font-mono">{p}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {vault.source_type !== "api" && (
+                    <>
+                      <div>
+                        <p className="text-text-muted text-xs">File Extensions</p>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {vault.file_extensions.map((ext) => (
+                            <span key={ext} className="bg-accent-muted text-accent-hover text-xs px-1.5 py-0.5 rounded">{ext}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-text-muted text-xs">Metadata Extraction</p>
+                        <p className="text-text-primary capitalize">{vault.metadata_extraction.replace("_", " ")}</p>
+                      </div>
+                      <div>
+                        <p className="text-text-muted text-xs">Version Aware</p>
+                        <p className="text-text-primary">{vault.version_aware ? "Yes" : "No"}</p>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}

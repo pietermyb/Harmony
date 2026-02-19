@@ -282,40 +282,54 @@ function VaultEditForm({
             <input type="text" value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })} className={fieldClass} placeholder="e.g. main" />
           </div>
         )}
-        <div className="col-span-2">
-          <label className="block text-xs font-medium text-text-secondary mb-1">File Extensions (comma-separated)</label>
-          <input type="text" value={form.file_extensions} onChange={(e) => setForm({ ...form, file_extensions: e.target.value })} className={fieldClass} placeholder=".md, .adoc, .html" />
-        </div>
-        <div className="col-span-2">
-          <label className="block text-xs font-medium text-text-secondary mb-1">Exclude Patterns (comma-separated)</label>
-          <input type="text" value={form.exclude_patterns} onChange={(e) => setForm({ ...form, exclude_patterns: e.target.value })} className={fieldClass} placeholder="node_modules, .git" />
-        </div>
-        <div className="col-span-2">
-          <label className="block text-xs font-medium text-text-secondary mb-1">Docs Base URL</label>
-          <input type="text" value={form.docs_base_url} onChange={(e) => setForm({ ...form, docs_base_url: e.target.value })} className={fieldClass} placeholder="https://docs.example.com" />
-        </div>
-        <div className="col-span-2">
-          <label className="block text-xs font-medium text-text-secondary mb-1">Local Path</label>
-          <input type="text" value={form.local_path} onChange={(e) => setForm({ ...form, local_path: e.target.value })} className={fieldClass} placeholder="/data/repo-cache/my-vault  (overrides name-based path)" />
-          <p className="text-xs text-text-muted mt-1">
-            Set this to the absolute path inside the container where this vault's files live.
-            Once set, renaming the vault will not affect which directory is used — making docker-compose volume mounts stable.
-          </p>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-text-secondary mb-1">Metadata Extraction</label>
-          <select value={form.metadata_extraction} onChange={(e) => setForm({ ...form, metadata_extraction: e.target.value as Vault["metadata_extraction"] })} aria-label="Metadata extraction" className={fieldClass}>
-            <option value="none">None</option>
-            <option value="path_based">Path Based</option>
-            <option value="frontmatter">Frontmatter</option>
-            <option value="ai">AI</option>
-          </select>
-        </div>
+        {vault.source_type !== "api" && (
+          <>
+            <div className="col-span-2">
+              <label className="block text-xs font-medium text-text-secondary mb-1">File Extensions (comma-separated)</label>
+              <input type="text" value={form.file_extensions} onChange={(e) => setForm({ ...form, file_extensions: e.target.value })} className={fieldClass} placeholder=".md, .adoc, .html" />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-medium text-text-secondary mb-1">Exclude Patterns (comma-separated)</label>
+              <input type="text" value={form.exclude_patterns} onChange={(e) => setForm({ ...form, exclude_patterns: e.target.value })} className={fieldClass} placeholder="node_modules, .git" />
+            </div>
+          </>
+        )}
+        {vault.source_type !== "api" && (
+          <div className="col-span-2">
+            <label className="block text-xs font-medium text-text-secondary mb-1">Docs Base URL</label>
+            <input type="text" value={form.docs_base_url} onChange={(e) => setForm({ ...form, docs_base_url: e.target.value })} className={fieldClass} placeholder="https://docs.example.com" />
+          </div>
+        )}
+        {vault.source_type !== "api" && (
+          <div className="col-span-2">
+            <label className="block text-xs font-medium text-text-secondary mb-1">Local Path</label>
+            <input type="text" value={form.local_path} onChange={(e) => setForm({ ...form, local_path: e.target.value })} className={fieldClass} placeholder="/data/repo-cache/my-vault  (overrides name-based path)" />
+            <p className="text-xs text-text-muted mt-1">
+              Set this to the absolute path inside the container where this vault's files live.
+              Once set, renaming the vault will not affect which directory is used — making docker-compose volume mounts stable.
+            </p>
+          </div>
+        )}
+        {vault.source_type !== "api" && (
+          <>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Metadata Extraction</label>
+              <select value={form.metadata_extraction} onChange={(e) => setForm({ ...form, metadata_extraction: e.target.value as Vault["metadata_extraction"] })} aria-label="Metadata extraction" className={fieldClass}>
+                <option value="none">None</option>
+                <option value="path_based">Path Based</option>
+                <option value="frontmatter">Frontmatter</option>
+                <option value="ai">AI</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-3 pt-1">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input aria-label="Version Aware" type="checkbox" checked={form.version_aware} onChange={(e) => setForm({ ...form, version_aware: e.target.checked })} className="rounded border-border-primary text-accent" />
+                <span className="text-xs text-text-secondary">Version Aware</span>
+              </label>
+            </div>
+          </>
+        )}
         <div className="flex flex-col gap-3 pt-1">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input aria-label="Version Aware" type="checkbox" checked={form.version_aware} onChange={(e) => setForm({ ...form, version_aware: e.target.checked })} className="rounded border-border-primary text-accent" />
-            <span className="text-xs text-text-secondary">Version Aware</span>
-          </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <input aria-label="Enabled" type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="rounded border-border-primary text-accent" />
             <span className="text-xs text-text-secondary">Enabled</span>
@@ -821,28 +835,61 @@ function VaultDetail({
                 <p className="text-text-primary font-mono break-all">{currentVault.repo_url}</p>
               </div>
             )}
-            <div className="col-span-2 sm:col-span-3">
-              <p className="text-text-muted">Local Path</p>
-              <p className="text-text-primary font-mono break-all">
-                {currentVault.local_path || <span className="text-text-muted italic">auto ({currentVault.name})</span>}
-              </p>
-            </div>
-            <div>
-              <p className="text-text-muted">Extensions</p>
-              <div className="flex flex-wrap gap-1 mt-0.5">
-                {currentVault.file_extensions.map((ext) => (
-                  <span key={ext} className="bg-accent-muted text-accent-hover px-1.5 py-0.5 rounded text-xs">{ext}</span>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-text-muted">Metadata</p>
-              <p className="text-text-primary capitalize">{currentVault.metadata_extraction.replace("_", " ")}</p>
-            </div>
-            <div>
-              <p className="text-text-muted">Version Aware</p>
-              <p className="text-text-primary">{currentVault.version_aware ? "Yes" : "No"}</p>
-            </div>
+            {currentVault.source_type === "api" ? (
+              <>
+                {currentVault.api_base_url && (
+                  <div className="col-span-2 sm:col-span-3">
+                    <p className="text-text-muted">Base URL</p>
+                    <p className="text-text-primary font-mono break-all">{currentVault.api_base_url}</p>
+                  </div>
+                )}
+                {currentVault.api_spec_url && (
+                  <div>
+                    <p className="text-text-muted">OpenAPI Spec</p>
+                    <p className="text-text-primary font-mono">{currentVault.api_spec_url}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-text-muted">Auth</p>
+                  <p className="text-text-primary capitalize">{currentVault.api_auth_type ?? "none"}</p>
+                </div>
+                {currentVault.api_endpoints && currentVault.api_endpoints.length > 0 && (
+                  <div className="col-span-2 sm:col-span-3">
+                    <p className="text-text-muted">Endpoint Allowlist</p>
+                    <div className="flex flex-wrap gap-1 mt-0.5">
+                      {currentVault.api_endpoints.map((p) => (
+                        <span key={p} className="bg-accent-muted text-accent-hover px-1.5 py-0.5 rounded text-xs font-mono">{p}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="col-span-2 sm:col-span-3">
+                  <p className="text-text-muted">Local Path</p>
+                  <p className="text-text-primary font-mono break-all">
+                    {currentVault.local_path || <span className="text-text-muted italic">auto ({currentVault.name})</span>}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-text-muted">Extensions</p>
+                  <div className="flex flex-wrap gap-1 mt-0.5">
+                    {currentVault.file_extensions.map((ext) => (
+                      <span key={ext} className="bg-accent-muted text-accent-hover px-1.5 py-0.5 rounded text-xs">{ext}</span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-text-muted">Metadata</p>
+                  <p className="text-text-primary capitalize">{currentVault.metadata_extraction.replace("_", " ")}</p>
+                </div>
+                <div>
+                  <p className="text-text-muted">Version Aware</p>
+                  <p className="text-text-primary">{currentVault.version_aware ? "Yes" : "No"}</p>
+                </div>
+              </>
+            )}
           </div>
         )}
 

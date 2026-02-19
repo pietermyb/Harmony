@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 BATCH_SIZE = 20
 EMBED_BATCH_SIZE = 50
 
+# Embedding models cap at 8192 tokens. At ~4 chars/token a 28 000-character
+# limit gives comfortable headroom while preserving most content.
+_MAX_EMBED_CHARS = 28_000
+
 # Keys commonly used in API responses to identify the "name" of a resource
 _TITLE_KEYS = ("name", "title", "label", "displayName", "display_name", "id")
 
@@ -279,7 +283,10 @@ class ApiIndexingService:
         )
 
     async def _embed_and_save(self, docs: list[Document]) -> int:
-        texts = [f"{d.title}\n\n{d.content}" for d in docs]
+        texts = [
+            f"{d.title}\n\n{d.content}"[:_MAX_EMBED_CHARS]
+            for d in docs
+        ]
         embeddings = await self._embedder.embed_batch(texts)
         for doc, emb in zip(docs, embeddings):
             doc.embedding = emb
