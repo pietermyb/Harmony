@@ -517,7 +517,8 @@ class IndexingService:
                     del texts, embeddings
 
                 files_ok += 1
-                
+                job.files_processed += 1
+
                 # Clear processed file data to free memory
                 del chunks
 

@@ -110,7 +110,7 @@ function IndexingStatusPanel({
 
   const progressPct =
     job && job.files_total > 0
-      ? Math.min(100, (job.documents_processed / job.files_total) * 100)
+      ? Math.min(100, (job.files_processed / job.files_total) * 100)
       : 0;
 
   return (
@@ -158,8 +158,9 @@ function IndexingStatusPanel({
           </div>
           <div className="flex items-center justify-between text-xs text-text-muted">
             <span>
-              {job.documents_processed.toLocaleString()} docs
-              {job.files_total > 0 && ` of ${job.files_total.toLocaleString()} files`}
+              {job.files_processed.toLocaleString()}
+              {job.files_total > 0 && ` of ${job.files_total.toLocaleString()}`} files
+              {job.documents_processed > 0 && ` • ${job.documents_processed.toLocaleString()} chunks`}
             </span>
             {job.files_total > 0 && <span>{Math.round(progressPct)}%</span>}
           </div>

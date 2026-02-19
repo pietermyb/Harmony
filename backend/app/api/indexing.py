@@ -13,26 +13,28 @@ from .dependencies import get_job_repo
 router = APIRouter(prefix="/indexing")
 
 
+def _job_dict(j) -> dict:
+    return {
+        "id": str(j.id),
+        "vault_id": str(j.vault_id),
+        "status": j.status.value,
+        "commit_sha": j.commit_sha,
+        "started_at": j.started_at.isoformat() if j.started_at else None,
+        "completed_at": (j.completed_at.isoformat() if j.completed_at else None),
+        "documents_processed": j.documents_processed,
+        "files_total": j.files_total,
+        "files_processed": j.files_processed,
+        "current_file": j.current_file,
+        "error_message": j.error_message,
+    }
+
+
 @router.get("/status")
 async def indexing_status(
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
 ):
     jobs = await job_repo.list_jobs(limit=5)
-    return [
-        {
-            "id": str(j.id),
-            "vault_id": str(j.vault_id),
-            "status": j.status.value,
-            "commit_sha": j.commit_sha,
-            "started_at": j.started_at.isoformat() if j.started_at else None,
-            "completed_at": (j.completed_at.isoformat() if j.completed_at else None),
-            "documents_processed": j.documents_processed,
-            "files_total": j.files_total,
-            "current_file": j.current_file,
-            "error_message": j.error_message,
-        }
-        for j in jobs
-    ]
+    return [_job_dict(j) for j in jobs]
 
 
 @router.get("/jobs")
@@ -43,21 +45,7 @@ async def list_jobs(
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
 ):
     jobs = await job_repo.list_jobs(vault_id=vault_id, offset=offset, limit=limit)
-    return [
-        {
-            "id": str(j.id),
-            "vault_id": str(j.vault_id),
-            "status": j.status.value,
-            "commit_sha": j.commit_sha,
-            "started_at": j.started_at.isoformat() if j.started_at else None,
-            "completed_at": (j.completed_at.isoformat() if j.completed_at else None),
-            "documents_processed": j.documents_processed,
-            "files_total": j.files_total,
-            "current_file": j.current_file,
-            "error_message": j.error_message,
-        }
-        for j in jobs
-    ]
+    return [_job_dict(j) for j in jobs]
 
 
 @router.delete("/jobs/{job_id}", status_code=204)

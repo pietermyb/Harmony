@@ -60,6 +60,7 @@ async def init_db() -> None:
             "ALTER TABLE indexing_jobs ADD COLUMN IF NOT EXISTS current_file TEXT DEFAULT ''",
             "ALTER TABLE indexing_jobs ADD COLUMN IF NOT EXISTS error_message TEXT DEFAULT ''",
             "ALTER TABLE indexing_jobs ADD COLUMN IF NOT EXISTS files_total INTEGER DEFAULT 0",
+            "ALTER TABLE indexing_jobs ADD COLUMN IF NOT EXISTS files_processed INTEGER DEFAULT 0",
         ]
         for stmt in migrations:
             await conn.execute(text(stmt))

@@ -139,6 +139,7 @@ export interface IndexingJob {
   completed_at: string | null;
   documents_processed: number;
   files_total: number;
+  files_processed: number;
   current_file: string;
   error_message: string;
 }

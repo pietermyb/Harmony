@@ -186,12 +186,16 @@ export default function IndexingPage() {
                 </td>
                 <td className="px-4 py-3">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-text-muted">
-                      <span>{job.documents_processed} docs</span>
-                      {job.files_total > 0 && (
+                    <div className="flex items-center gap-2 text-text-muted text-xs">
+                      {job.files_total > 0 ? (
+                        <span>{job.files_processed.toLocaleString()} of {job.files_total.toLocaleString()} files</span>
+                      ) : (
+                        <span>{job.files_processed.toLocaleString()} files</span>
+                      )}
+                      {job.documents_processed > 0 && (
                         <>
                           <span className="text-text-tertiary">•</span>
-                          <span>{job.files_total} files</span>
+                          <span>{job.documents_processed.toLocaleString()} chunks</span>
                         </>
                       )}
                     </div>
@@ -201,7 +205,7 @@ export default function IndexingPage() {
                         className="bg-accent h-1.5 rounded-full transition-all duration-300"
                         style={{
                           width: job.status === "running" && job.files_total > 0
-                            ? `${Math.min(100, (job.documents_processed / job.files_total) * 100)}%`
+                            ? `${Math.min(100, (job.files_processed / job.files_total) * 100)}%`
                             : job.status === "completed" ? "100%" : "0%",
                           opacity: job.status === "running" || job.status === "completed" ? 1 : 0,
                         }}

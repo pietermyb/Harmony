@@ -70,6 +70,7 @@ class IndexingJobRepositoryPG:
                 completed_at=job.completed_at,
                 documents_processed=job.documents_processed,
                 files_total=job.files_total,
+                files_processed=job.files_processed,
                 current_file=job.current_file,
                 error_message=job.error_message,
             )
@@ -88,6 +89,7 @@ def _to_model(job: IndexingJob) -> IndexingJobModel:
         completed_at=job.completed_at,
         documents_processed=job.documents_processed,
         files_total=job.files_total,
+        files_processed=job.files_processed,
         current_file=job.current_file,
         error_message=job.error_message,
     )
@@ -103,6 +105,7 @@ def _to_entity(model: IndexingJobModel) -> IndexingJob:
         completed_at=model.completed_at,
         documents_processed=model.documents_processed,
         files_total=model.files_total,
+        files_processed=model.files_processed,
         current_file=model.current_file,
         error_message=model.error_message,
     )
