@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from app.cache import make_cache_key, vault_list_cache
 from app.domain.entities import Vault
 from app.domain.exceptions import VaultAlreadyExists, VaultNotFound
 from app.domain.protocols import DocumentRepository, VaultRepository
@@ -22,10 +23,18 @@ class VaultService:
         existing = await self._vault_repo.get_by_name(vault.name)
         if existing:
             raise VaultAlreadyExists(vault.name)
-        return await self._vault_repo.create(vault)
+        result = await self._vault_repo.create(vault)
+        vault_list_cache.invalidate()
+        return result
 
     async def list_vaults(self, enabled_only: bool = False) -> list[Vault]:
-        return await self._vault_repo.list_all(enabled_only=enabled_only)
+        cache_key = make_cache_key("vault_list", enabled_only=enabled_only)
+        cached = vault_list_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        vaults = await self._vault_repo.list_all(enabled_only=enabled_only)
+        vault_list_cache.set(cache_key, vaults)
+        return vaults
 
     async def get_vault(self, vault_id: UUID) -> Vault:
         vault = await self._vault_repo.get_by_id(vault_id)
@@ -38,7 +47,9 @@ class VaultService:
         for key, value in updates.items():
             if hasattr(vault, key):
                 setattr(vault, key, value)
-        return await self._vault_repo.update(vault)
+        result = await self._vault_repo.update(vault)
+        vault_list_cache.invalidate()
+        return result
 
     async def disable_vault(self, vault_id: UUID) -> Vault:
         return await self.update_vault(vault_id, enabled=False)
@@ -47,3 +58,4 @@ class VaultService:
         await self.get_vault(vault_id)
         await self._doc_repo.delete_by_vault(vault_id)
         await self._vault_repo.delete(vault_id)
+        vault_list_cache.invalidate()

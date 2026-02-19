@@ -19,6 +19,13 @@ class SourceType(str, enum.Enum):
     UPLOAD = "upload"
     LOCAL = "local"
     MANUAL = "manual"
+    API = "api"
+
+
+class ApiAuthType(str, enum.Enum):
+    NONE = "none"
+    BASIC = "basic"
+    BEARER = "bearer"
 
 
 class MetadataExtraction(str, enum.Enum):
@@ -54,6 +61,14 @@ class Vault:
     # used directly as the cache directory, decoupling it from vault.name so
     # that renames or docker-compose volume mounts never break indexing.
     local_path: str = ""
+    # API source type fields
+    api_base_url: str | None = None
+    api_spec_url: str | None = None
+    api_auth_type: ApiAuthType | None = None
+    api_auth_username: str | None = None
+    api_auth_password: str | None = None
+    api_auth_token: str | None = None
+    api_endpoints: list[str] | None = None
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=_utcnow)
     updated_at: datetime = field(default_factory=_utcnow)

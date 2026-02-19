@@ -61,12 +61,24 @@ async def start_indexing_task(vault_id: UUID, resume: bool = False) -> None:
 
     async with async_session_factory() as session:
         try:
-            service = _build_indexing_service(
-                session,
-                is_cancelled=lambda: is_vault_cancelled(vault_id),
-                is_paused=lambda: is_vault_paused(vault_id),
-            )
-            await service.run_full_index(vault_id, resume=resume)
+            from app.adapters.persistence.vault_repo import VaultRepositoryPG
+            vault_repo = VaultRepositoryPG(session)
+            vault = await vault_repo.get_by_id(vault_id)
+
+            if vault and vault.source_type.value == "api":
+                service = _build_api_indexing_service(
+                    session,
+                    is_cancelled=lambda: is_vault_cancelled(vault_id),
+                    is_paused=lambda: is_vault_paused(vault_id),
+                )
+                await service.run_index(vault_id)
+            else:
+                service = _build_indexing_service(
+                    session,
+                    is_cancelled=lambda: is_vault_cancelled(vault_id),
+                    is_paused=lambda: is_vault_paused(vault_id),
+                )
+                await service.run_full_index(vault_id, resume=resume)
             # Final commit for completion status
             await session.commit()
         except Exception:
@@ -117,6 +129,31 @@ def _build_indexing_service(session, is_cancelled=None, is_paused=None):
             api_version=settings.CLASSIFICATION_API_VERSION,
             deployment=settings.CLASSIFICATION_DEPLOYMENT,
         ),
+        is_cancelled=is_cancelled,
+        is_paused=is_paused,
+    )
+
+
+def _build_api_indexing_service(session, is_cancelled=None, is_paused=None):
+    """Build an ApiIndexingService with fresh adapter instances."""
+    from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder
+    from app.adapters.persistence.document_repo import DocumentRepositoryPG
+    from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
+    from app.adapters.persistence.vault_repo import VaultRepositoryPG
+    from app.application.api_indexing_service import ApiIndexingService
+    from app.config import settings
+
+    return ApiIndexingService(
+        embedder=AzureOpenAIEmbedder(
+            endpoint=settings.AZURE_OPENAI_ENDPOINT,
+            api_key=settings.AZURE_OPENAI_API_KEY,
+            api_version=settings.AZURE_OPENAI_API_VERSION,
+            deployment=settings.EMBEDDING_DEPLOYMENT,
+        ),
+        document_repo=DocumentRepositoryPG(session),
+        vault_repo=VaultRepositoryPG(session),
+        job_repo=IndexingJobRepositoryPG(session),
+        session=session,
         is_cancelled=is_cancelled,
         is_paused=is_paused,
     )

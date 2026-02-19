@@ -47,6 +47,13 @@ class VaultModel(Base):
     docs_base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     github_token: Mapped[str | None] = mapped_column(Text, nullable=True)
     local_path: Mapped[str] = mapped_column(Text, default="")
+    api_base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_spec_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_auth_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    api_auth_username: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_auth_password: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_auth_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_endpoints: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow

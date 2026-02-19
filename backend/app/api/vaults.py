@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.application.vault_service import VaultService
 from app.config import settings
-from app.domain.entities import MetadataExtraction, SourceType, Vault
+from app.domain.entities import ApiAuthType, MetadataExtraction, SourceType, Vault
 from app.workers.indexing_worker import is_vault_indexing, start_indexing_task
 
 from .dependencies import get_job_repo, get_vault_service
@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/vaults")
 
 _REPO_REQUIRED_TYPES = {"git", "github"}
+_API_REQUIRED_FIELDS = {"api_base_url", "api_spec_url"}
 _UPLOAD_ALLOWED_SUFFIXES = {
     ".md", ".txt", ".pdf", ".docx", ".doc",
     ".html", ".htm", ".adoc", ".csv", ".pptx", ".xlsx",
@@ -43,11 +44,21 @@ class CreateVaultRequest(BaseModel):
     docs_base_url: str | None = None
     github_token: str | None = None
     local_path: str = ""
+    # API source type fields
+    api_base_url: str | None = None
+    api_spec_url: str | None = None
+    api_auth_type: str | None = None
+    api_auth_username: str | None = None
+    api_auth_password: str | None = None
+    api_auth_token: str | None = None
+    api_endpoints: list[str] | None = None
 
     @model_validator(mode="after")
     def _validate_source(self) -> "CreateVaultRequest":
         if self.source_type in _REPO_REQUIRED_TYPES and not self.repo_url:
             raise ValueError(f"repo_url is required for {self.source_type}-type vaults")
+        if self.source_type == "api" and not self.api_base_url:
+            raise ValueError("api_base_url is required for api-type vaults")
         return self
 
 
@@ -64,6 +75,14 @@ class UpdateVaultRequest(BaseModel):
     docs_base_url: str | None = None
     github_token: str | None = None
     local_path: str | None = None
+    # API source type fields
+    api_base_url: str | None = None
+    api_spec_url: str | None = None
+    api_auth_type: str | None = None
+    api_auth_username: str | None = None
+    api_auth_password: str | None = None
+    api_auth_token: str | None = None
+    api_endpoints: list[str] | None = None
 
 
 class VaultResponse(BaseModel):
@@ -81,6 +100,13 @@ class VaultResponse(BaseModel):
     docs_base_url: str | None
     github_token_set: bool
     local_path: str
+    # API source type fields
+    api_base_url: str | None
+    api_spec_url: str | None
+    api_auth_type: str | None
+    api_auth_token_set: bool
+    api_auth_username: str | None
+    api_endpoints: list[str] | None
     created_at: str
     updated_at: str
 
@@ -121,6 +147,12 @@ def _vault_to_response(vault: Vault) -> VaultResponse:
         docs_base_url=vault.docs_base_url,
         github_token_set=bool(vault.github_token),
         local_path=vault.local_path,
+        api_base_url=vault.api_base_url,
+        api_spec_url=vault.api_spec_url,
+        api_auth_type=vault.api_auth_type.value if vault.api_auth_type else None,
+        api_auth_token_set=bool(vault.api_auth_token or vault.api_auth_password),
+        api_auth_username=vault.api_auth_username,
+        api_endpoints=vault.api_endpoints,
         created_at=vault.created_at.isoformat(),
         updated_at=vault.updated_at.isoformat(),
     )
@@ -153,6 +185,13 @@ async def create_vault(
         docs_base_url=request.docs_base_url,
         github_token=request.github_token or None,
         local_path=request.local_path,
+        api_base_url=request.api_base_url,
+        api_spec_url=request.api_spec_url,
+        api_auth_type=ApiAuthType(request.api_auth_type) if request.api_auth_type else None,
+        api_auth_username=request.api_auth_username,
+        api_auth_password=request.api_auth_password,
+        api_auth_token=request.api_auth_token,
+        api_endpoints=request.api_endpoints,
     )
     created = await service.register_vault(vault)
     return _vault_to_response(created)
@@ -219,6 +258,10 @@ async def update_vault(
     # Empty string means "clear the token"
     if "github_token" in updates and updates["github_token"] == "":
         updates["github_token"] = None
+    if "api_auth_type" in updates:
+        updates["api_auth_type"] = (
+            ApiAuthType(updates["api_auth_type"]) if updates["api_auth_type"] else None
+        )
     vault = await service.update_vault(vault_id, **updates)
     return _vault_to_response(vault)
 

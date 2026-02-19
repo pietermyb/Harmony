@@ -68,6 +68,18 @@ async def _resolve_vault_ids(
     return ids or None
 
 
+def _resolve_vault_ids_from_list(
+    vault_names: list[str] | None,
+    all_vaults: list,
+) -> list[UUID] | None:
+    """Resolve vault names to UUIDs from an already-fetched vault list."""
+    if not vault_names:
+        return None
+    name_map = {v.name: v.id for v in all_vaults}
+    ids = [name_map[n] for n in vault_names if n in name_map]
+    return ids or None
+
+
 @router.get(
     "/search_knowledge",
     operation_id="search_knowledge",
@@ -102,7 +114,10 @@ async def search_knowledge(
         if vault_names
         else None
     )
-    vault_ids = await _resolve_vault_ids(vault_names_list, vault_service)
+
+    # Fetch vault list once — used for both ID resolution and URL derivation
+    all_vaults = await vault_service.list_vaults()
+    vault_ids = _resolve_vault_ids_from_list(vault_names_list, all_vaults)
 
     filters: dict[str, list[str]] = {}
     if product:
@@ -138,8 +153,7 @@ async def search_knowledge(
         except Exception:
             logger.warning("Memory recording failed", user_id=user_id)
 
-    # Build a vault name → docs_base_url map for URL derivation
-    all_vaults = await vault_service.list_vaults()
+    # Build vault name → docs_base_url map from already-fetched list (no second DB call)
     vault_docs_url: dict[str, str | None] = {
         v.name: v.docs_base_url for v in all_vaults
     }
@@ -249,17 +263,19 @@ async def list_vaults(
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
 ) -> list[dict[str, Any]]:
     vaults = await vault_service.list_vaults()
+    # Batch-fetch counts and latest jobs in 2 queries instead of 2*N
+    doc_counts = await doc_repo.count_by_vault_all()
+    latest_jobs = await job_repo.get_latest_per_vault()
     result = []
     for v in vaults:
-        doc_count = await doc_repo.count(vault_id=v.id)
-        latest_job = await job_repo.get_latest_by_vault(v.id)
+        latest_job = latest_jobs.get(v.id)
         result.append(
             {
                 "name": v.name,
                 "description": v.description,
                 "source_type": v.source_type.value,
                 "enabled": v.enabled,
-                "document_count": doc_count,
+                "document_count": doc_counts.get(v.id, 0),
                 "last_index_status": (latest_job.status.value if latest_job else None),
                 "last_index_time": (
                     latest_job.completed_at.isoformat()
@@ -330,9 +346,12 @@ async def get_indexing_status(
     if vault_name:
         vaults = [v for v in vaults if v.name == vault_name]
 
+    # Batch-fetch latest jobs in one query instead of one per vault
+    latest_jobs = await job_repo.get_latest_per_vault()
+
     result = []
     for v in vaults:
-        latest_job = await job_repo.get_latest_by_vault(v.id)
+        latest_job = latest_jobs.get(v.id)
         info: dict[str, Any] = {
             "vault_name": v.name,
             "vault_id": str(v.id),

@@ -318,6 +318,15 @@ class DocumentRepositoryPG:
         result = await self._session.execute(stmt)
         return result.scalar() or 0
 
+    async def count_by_vault_all(self) -> dict[UUID, int]:
+        """Return document count per vault in a single GROUP BY query."""
+        stmt = select(
+            DocumentModel.vault_id,
+            func.count(DocumentModel.id).label("cnt"),
+        ).group_by(DocumentModel.vault_id)
+        result = await self._session.execute(stmt)
+        return {row[0]: row[1] for row in result.all()}
+
 
 def _to_model(doc: Document) -> DocumentModel:
     return DocumentModel(

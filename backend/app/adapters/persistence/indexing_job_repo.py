@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities import IndexingJob, IndexingStatus
@@ -39,6 +39,24 @@ class IndexingJobRepositoryPG:
         )
         model = result.scalar_one_or_none()
         return _to_entity(model) if model else None
+
+    async def get_latest_per_vault(self) -> dict[UUID, IndexingJob]:
+        """Return the latest indexing job per vault in a single query."""
+        latest_subq = (
+            select(
+                IndexingJobModel.vault_id,
+                func.max(IndexingJobModel.started_at).label("max_started"),
+            )
+            .group_by(IndexingJobModel.vault_id)
+            .subquery()
+        )
+        stmt = select(IndexingJobModel).join(
+            latest_subq,
+            (IndexingJobModel.vault_id == latest_subq.c.vault_id)
+            & (IndexingJobModel.started_at == latest_subq.c.max_started),
+        )
+        result = await self._session.execute(stmt)
+        return {model.vault_id: _to_entity(model) for model in result.scalars().all()}
 
     async def list_jobs(
         self,

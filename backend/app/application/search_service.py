@@ -46,11 +46,11 @@ class SearchService:
             filters=filters,
         )
 
-        vault_names: dict[UUID, str] = {}
-        for doc, _ in results:
-            if doc.vault_id not in vault_names:
-                vault = await self._vault_repo.get_by_id(doc.vault_id)
-                vault_names[doc.vault_id] = vault.name if vault else ""
+        if results:
+            all_vaults = await self._vault_repo.list_all()
+            vault_names: dict[UUID, str] = {v.id: v.name for v in all_vaults}
+        else:
+            vault_names = {}
 
         response = [
             {

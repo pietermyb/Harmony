@@ -59,3 +59,5 @@ def make_cache_key(prefix: str, **kwargs: Any) -> str:
 
 search_cache = TTLCache(default_ttl=120, max_size=200)
 facets_cache = TTLCache(default_ttl=300, max_size=50)
+vault_list_cache = TTLCache(default_ttl=30, max_size=10)
+vault_stats_cache = TTLCache(default_ttl=60, max_size=10)

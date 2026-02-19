@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.entities import MetadataExtraction, SourceType, Vault
+from app.domain.entities import ApiAuthType, MetadataExtraction, SourceType, Vault
 
 from .models import VaultModel
 
@@ -62,6 +62,13 @@ class VaultRepositoryPG:
                 docs_base_url=vault.docs_base_url,
                 github_token=vault.github_token,
                 local_path=vault.local_path,
+                api_base_url=vault.api_base_url,
+                api_spec_url=vault.api_spec_url,
+                api_auth_type=vault.api_auth_type.value if vault.api_auth_type else None,
+                api_auth_username=vault.api_auth_username,
+                api_auth_password=vault.api_auth_password,
+                api_auth_token=vault.api_auth_token,
+                api_endpoints=vault.api_endpoints,
             )
         )
         await self._session.flush()
@@ -88,6 +95,13 @@ def _to_model(vault: Vault) -> VaultModel:
         docs_base_url=vault.docs_base_url,
         github_token=vault.github_token,
         local_path=vault.local_path,
+        api_base_url=vault.api_base_url,
+        api_spec_url=vault.api_spec_url,
+        api_auth_type=vault.api_auth_type.value if vault.api_auth_type else None,
+        api_auth_username=vault.api_auth_username,
+        api_auth_password=vault.api_auth_password,
+        api_auth_token=vault.api_auth_token,
+        api_endpoints=vault.api_endpoints,
     )
 
 
@@ -107,6 +121,13 @@ def _to_entity(model: VaultModel) -> Vault:
         docs_base_url=model.docs_base_url,
         github_token=model.github_token,
         local_path=model.local_path or "",
+        api_base_url=model.api_base_url,
+        api_spec_url=model.api_spec_url,
+        api_auth_type=ApiAuthType(model.api_auth_type) if model.api_auth_type else None,
+        api_auth_username=model.api_auth_username,
+        api_auth_password=model.api_auth_password,
+        api_auth_token=model.api_auth_token,
+        api_endpoints=list(model.api_endpoints) if model.api_endpoints else None,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
