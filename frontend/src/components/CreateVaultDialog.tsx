@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { CreateVaultRequest, VaultSourceType } from "../api/types";
+import type { ApiAuthType, CreateVaultRequest, VaultSourceType } from "../api/types";
 
 interface Props {
   open: boolean;
@@ -44,6 +44,13 @@ const VAULT_TYPES: VaultTypeOption[] = [
     description: "A vault with no automated source. Add knowledge entries by hand from the Knowledge page.",
     defaultExtensions: [],
   },
+  {
+    value: "api",
+    label: "REST API",
+    icon: "⇄",
+    description: "Index data from a REST API. Provide a Base URL and OpenAPI spec — the vault crawls all GET endpoints and indexes the responses.",
+    defaultExtensions: [],
+  },
 ];
 
 const STEP_TYPE = 0;
@@ -60,6 +67,13 @@ const BASE_FORM: CreateVaultRequest = {
   version_aware: false,
   metadata_extraction: "none",
   github_token: "",
+  api_base_url: "",
+  api_spec_url: "/openapi.json",
+  api_auth_type: "none",
+  api_auth_username: "",
+  api_auth_password: "",
+  api_auth_token: "",
+  api_endpoints: [],
 };
 
 export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
@@ -67,6 +81,7 @@ export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
   const [form, setForm] = useState<CreateVaultRequest>({ ...BASE_FORM });
   const [extInput, setExtInput] = useState("");
   const [excludeInput, setExcludeInput] = useState("");
+  const [endpointInput, setEndpointInput] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showToken, setShowToken] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -98,6 +113,7 @@ export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
     setForm({ ...BASE_FORM });
     setShowAdvanced(false);
     setShowToken(false);
+    setEndpointInput("");
     onClose();
   };
 
@@ -107,6 +123,24 @@ export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
       const payload: CreateVaultRequest = { ...form };
       if (!payload.github_token) delete payload.github_token;
       if (!payload.repo_url) delete payload.repo_url;
+      // Strip unused API auth fields based on selected auth type
+      if (payload.source_type === "api") {
+        if (payload.api_auth_type !== "basic") {
+          delete payload.api_auth_username;
+          delete payload.api_auth_password;
+        }
+        if (payload.api_auth_type !== "bearer") delete payload.api_auth_token;
+        if (!payload.api_endpoints?.length) delete payload.api_endpoints;
+        if (!payload.api_spec_url) delete payload.api_spec_url;
+      } else {
+        delete payload.api_base_url;
+        delete payload.api_spec_url;
+        delete payload.api_auth_type;
+        delete payload.api_auth_username;
+        delete payload.api_auth_password;
+        delete payload.api_auth_token;
+        delete payload.api_endpoints;
+      }
       await onCreate(payload);
       handleClose();
     } finally {
@@ -137,9 +171,22 @@ export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
   const removeExclude = (p: string) =>
     setForm({ ...form, exclude_patterns: (form.exclude_patterns ?? []).filter((x) => x !== p) });
 
+  const addEndpoint = () => {
+    const path = endpointInput.trim();
+    if (path && !form.api_endpoints?.includes(path)) {
+      const normalised = path.startsWith("/") ? path : `/${path}`;
+      setForm({ ...form, api_endpoints: [...(form.api_endpoints ?? []), normalised] });
+    }
+    setEndpointInput("");
+  };
+
+  const removeEndpoint = (p: string) =>
+    setForm({ ...form, api_endpoints: (form.api_endpoints ?? []).filter((x) => x !== p) });
+
   const isValid =
     form.name.trim().length > 0 &&
-    (form.source_type !== "git" && form.source_type !== "github" || !!form.repo_url?.trim());
+    (form.source_type !== "git" && form.source_type !== "github" || !!form.repo_url?.trim()) &&
+    (form.source_type !== "api" || !!form.api_base_url?.trim());
 
   const fieldClass =
     "w-full border border-border-primary bg-surface-tertiary text-text-primary rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-accent focus:border-accent placeholder:text-text-muted";
@@ -211,6 +258,8 @@ export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
                       ? "my-github-docs"
                       : form.source_type === "upload"
                       ? "runbooks"
+                      : form.source_type === "api"
+                      ? "products-api"
                       : "my-vault"
                   }
                   autoFocus
@@ -340,8 +389,159 @@ export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
               </div>
             )}
 
+            {/* API source fields */}
+            {form.source_type === "api" && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-text-secondary mb-1">
+                      Base URL <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="url"
+                      value={form.api_base_url}
+                      onChange={(e) => setForm({ ...form, api_base_url: e.target.value })}
+                      className={fieldClass}
+                      placeholder="https://api.example.com"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-text-secondary mb-1">
+                      OpenAPI Spec Path / URL
+                    </label>
+                    <input
+                      type="text"
+                      value={form.api_spec_url}
+                      onChange={(e) => setForm({ ...form, api_spec_url: e.target.value })}
+                      className={fieldClass}
+                      placeholder="/openapi.json"
+                    />
+                    <p className="text-xs text-text-muted mt-1">
+                      Relative path or absolute URL. Defaults to <code>/openapi.json</code>.
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-text-secondary mb-1">
+                    Authentication
+                  </label>
+                  <select
+                    value={form.api_auth_type}
+                    onChange={(e) => setForm({ ...form, api_auth_type: e.target.value as ApiAuthType })}
+                    className={fieldClass}
+                    title="Authentication type"
+                  >
+                    <option value="none">None</option>
+                    <option value="basic">Basic (username / password)</option>
+                    <option value="bearer">Bearer token</option>
+                  </select>
+                </div>
+
+                {form.api_auth_type === "basic" && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-text-secondary mb-1">
+                        Username
+                      </label>
+                      <input
+                        type="text"
+                        value={form.api_auth_username}
+                        onChange={(e) => setForm({ ...form, api_auth_username: e.target.value })}
+                        className={fieldClass}
+                        placeholder="user"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-text-secondary mb-1">
+                        Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showToken ? "text" : "password"}
+                          value={form.api_auth_password}
+                          onChange={(e) => setForm({ ...form, api_auth_password: e.target.value })}
+                          className={`${fieldClass} pr-16`}
+                          autoComplete="new-password"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowToken((v) => !v)}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-secondary px-1 py-0.5"
+                        >
+                          {showToken ? "Hide" : "Show"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {form.api_auth_type === "bearer" && (
+                  <div>
+                    <label className="block text-sm font-medium text-text-secondary mb-1">
+                      Bearer Token
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showToken ? "text" : "password"}
+                        value={form.api_auth_token}
+                        onChange={(e) => setForm({ ...form, api_auth_token: e.target.value })}
+                        className={`${fieldClass} pr-16`}
+                        placeholder="eyJ..."
+                        autoComplete="off"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowToken((v) => !v)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-secondary px-1 py-0.5"
+                      >
+                        {showToken ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-text-secondary mb-1">
+                    Endpoint Allowlist
+                    <span className="ml-1.5 text-xs font-normal text-text-muted">(optional — leave empty to crawl all GET endpoints)</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={endpointInput}
+                      onChange={(e) => setEndpointInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addEndpoint())}
+                      className={fieldClass}
+                      placeholder="/products"
+                    />
+                    <button
+                      onClick={addEndpoint}
+                      className="px-3 py-2 text-sm bg-surface-hover text-text-secondary rounded-lg hover:text-text-primary whitespace-nowrap"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {form.api_endpoints?.map((p) => (
+                      <span
+                        key={p}
+                        className="inline-flex items-center gap-1 bg-accent-muted text-accent-hover text-xs px-2 py-0.5 rounded-md"
+                      >
+                        {p}
+                        <button onClick={() => removeEndpoint(p)} className="hover:text-white">
+                          &times;
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* File extensions — shown for git, github, upload */}
-            {form.source_type !== "manual" && (
+            {form.source_type !== "manual" && form.source_type !== "api" && (
               <div>
                 <label className="block text-sm font-medium text-text-secondary mb-1">
                   File Extensions to Index
@@ -379,7 +579,7 @@ export default function CreateVaultDialog({ open, onClose, onCreate }: Props) {
             )}
 
             {/* Advanced options toggle */}
-            {form.source_type !== "manual" && (
+            {form.source_type !== "manual" && form.source_type !== "api" && (
               <div>
                 <button
                   type="button"

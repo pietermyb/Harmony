@@ -1,4 +1,6 @@
-export type VaultSourceType = "git" | "github" | "upload" | "local" | "manual";
+export type VaultSourceType = "git" | "github" | "upload" | "local" | "manual" | "api";
+
+export type ApiAuthType = "none" | "basic" | "bearer";
 
 export interface Vault {
   id: string;
@@ -15,6 +17,12 @@ export interface Vault {
   docs_base_url: string | null;
   github_token_set: boolean;
   local_path: string;
+  api_base_url: string | null;
+  api_spec_url: string | null;
+  api_auth_type: ApiAuthType | null;
+  api_auth_token_set: boolean;
+  api_auth_username: string | null;
+  api_endpoints: string[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -50,6 +58,13 @@ export interface CreateVaultRequest {
   docs_base_url?: string;
   github_token?: string;
   local_path?: string;
+  api_base_url?: string;
+  api_spec_url?: string;
+  api_auth_type?: ApiAuthType;
+  api_auth_username?: string;
+  api_auth_password?: string;
+  api_auth_token?: string;
+  api_endpoints?: string[];
 }
 
 export interface UploadedFile {
