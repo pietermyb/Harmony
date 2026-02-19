@@ -30,7 +30,7 @@ logger = structlog.stdlib.get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting Knowledge Vault...")
+    logger.info("Starting Harmony - Knowledge Vault...")
     await init_db()
     logger.info("Database initialised")
 
@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(start_indexing_task(vid))
 
     yield
-    logger.info("Shutting down Knowledge Vault")
+    logger.info("Shutting down Harmony - Knowledge Vault")
 
 
 async def _recover_stuck_jobs() -> None:
@@ -131,7 +131,7 @@ async def _seed_default_vaults() -> list[UUID]:
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="RnD Knowledge Vault",
+        title="Harmony - Knowledge Vault",
         description="Multi-vault RAG knowledge platform",
         version="0.1.0",
         lifespan=lifespan,

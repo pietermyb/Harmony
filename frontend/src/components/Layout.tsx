@@ -103,12 +103,12 @@ export default function Layout() {
         {/* Logo / header */}
         <div className={`border-b border-border-primary flex items-center ${collapsed ? "px-0 py-0 justify-center h-[73px]" : "px-5 py-6"}`}>
           {collapsed ? (
-            <span className="text-accent font-bold text-lg select-none" title="Knowledge Vault">⬡</span>
+            <span className="text-accent font-bold text-lg select-none" title="Harmony - Knowledge Vault">⬡</span>
           ) : (
             <>
               <div>
-                <h1 className="text-lg font-bold tracking-tight text-text-primary">Knowledge Vault</h1>
-                <p className="text-xs text-text-muted mt-0.5">RnD Platform</p>
+                <h1 className="text-lg font-bold tracking-tight text-text-primary">Harmony</h1>
+                <p className="text-xs text-text-muted mt-0.5">Knowledge Vault</p>
               </div>
             </>
           )}
