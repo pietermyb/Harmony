@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -16,12 +17,15 @@ from app.domain.protocols import DocumentRepository, EmbeddingPort, IndexingJobR
 
 logger = logging.getLogger(__name__)
 
-BATCH_SIZE = 20
+BATCH_SIZE = 5  # Small batches keep per-request token counts low
 EMBED_BATCH_SIZE = 50
 
 # Embedding models cap at 8192 tokens. At ~4 chars/token a 28 000-character
 # limit gives comfortable headroom while preserving most content.
 _MAX_EMBED_CHARS = 28_000
+
+# Seconds to pause between embedding batch calls to stay within rate limits.
+_INTER_BATCH_DELAY = 1.0
 
 # Keys commonly used in API responses to identify the "name" of a resource
 _TITLE_KEYS = ("name", "title", "label", "displayName", "display_name", "id")
@@ -261,6 +265,7 @@ class ApiIndexingService:
                 await self._job_repo.update(job)
                 if self._session:
                     await self._session.commit()
+                await asyncio.sleep(_INTER_BATCH_DELAY)
 
         if pending_docs:
             saved = await self._embed_and_save(pending_docs)

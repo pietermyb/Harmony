@@ -16,9 +16,9 @@ from tenacity import (
 logger = logging.getLogger(__name__)
 
 BATCH_CHUNK_SIZE = 50  # Reduced for better memory management
-_MAX_RETRIES = 4
+_MAX_RETRIES = 8
 _WAIT_MIN = 2
-_WAIT_MAX = 30
+_WAIT_MAX = 90
 
 StatusCallback = Callable[[str], Awaitable[None]]
 
@@ -76,9 +76,14 @@ class AzureOpenAIEmbedder:
 
         async for attempt in AsyncRetrying(
             retry=retry_if_exception_type(
-                (openai.RateLimitError, openai.APIConnectionError, openai.APITimeoutError)
+                (
+                    openai.RateLimitError,
+                    openai.APIConnectionError,
+                    openai.APITimeoutError,
+                    openai.InternalServerError,
+                )
             ),
-            wait=wait_exponential(multiplier=1, min=_WAIT_MIN, max=_WAIT_MAX),
+            wait=wait_exponential(multiplier=2, min=_WAIT_MIN, max=_WAIT_MAX),
             stop=stop_after_attempt(_MAX_RETRIES),
             before_sleep=_before_sleep,
             reraise=True,
