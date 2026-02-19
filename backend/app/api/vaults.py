@@ -52,6 +52,8 @@ class CreateVaultRequest(BaseModel):
     api_auth_password: str | None = None
     api_auth_token: str | None = None
     api_endpoints: list[str] | None = None
+    api_exclude_endpoints: list[str] | None = None
+    api_timeout: float = 30.0
 
     @model_validator(mode="after")
     def _validate_source(self) -> "CreateVaultRequest":
@@ -83,6 +85,8 @@ class UpdateVaultRequest(BaseModel):
     api_auth_password: str | None = None
     api_auth_token: str | None = None
     api_endpoints: list[str] | None = None
+    api_exclude_endpoints: list[str] | None = None
+    api_timeout: float | None = None
 
 
 class VaultResponse(BaseModel):
@@ -107,6 +111,8 @@ class VaultResponse(BaseModel):
     api_auth_token_set: bool
     api_auth_username: str | None
     api_endpoints: list[str] | None
+    api_exclude_endpoints: list[str] | None
+    api_timeout: float
     created_at: str
     updated_at: str
 
@@ -153,6 +159,8 @@ def _vault_to_response(vault: Vault) -> VaultResponse:
         api_auth_token_set=bool(vault.api_auth_token or vault.api_auth_password),
         api_auth_username=vault.api_auth_username,
         api_endpoints=vault.api_endpoints,
+        api_exclude_endpoints=vault.api_exclude_endpoints,
+        api_timeout=vault.api_timeout,
         created_at=vault.created_at.isoformat(),
         updated_at=vault.updated_at.isoformat(),
     )
@@ -192,6 +200,8 @@ async def create_vault(
         api_auth_password=request.api_auth_password,
         api_auth_token=request.api_auth_token,
         api_endpoints=request.api_endpoints,
+        api_exclude_endpoints=request.api_exclude_endpoints or [],
+        api_timeout=request.api_timeout,
     )
     created = await service.register_vault(vault)
     return _vault_to_response(created)

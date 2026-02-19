@@ -9,6 +9,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -54,6 +55,8 @@ class VaultModel(Base):
     api_auth_password: Mapped[str | None] = mapped_column(Text, nullable=True)
     api_auth_token: Mapped[str | None] = mapped_column(Text, nullable=True)
     api_endpoints: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
+    api_exclude_endpoints: Mapped[list[str]] = mapped_column(ARRAY(Text), default=[])
+    api_timeout: Mapped[float] = mapped_column(Float, default=30.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow

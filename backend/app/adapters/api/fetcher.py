@@ -64,18 +64,26 @@ class ApiSpecFetcher:
     # ------------------------------------------------------------------
 
     def get_indexable_paths(
-        self, spec: dict[str, Any], allowlist: list[str] | None = None
+        self, spec: dict[str, Any], allowlist: list[str] | None = None, 
+        excludelist: list[str] | None = None
     ) -> list[str]:
         """Return GET paths from the spec that yield a 200 response.
 
         If *allowlist* is provided and non-empty, only paths in that list
         are returned (prefix-matched).
+        
+        If *excludelist* is provided, paths matching these patterns are excluded.
         """
         paths: dict[str, Any] = spec.get("paths", {})
         result: list[str] = []
 
         for path, path_item in paths.items():
             if any(path.startswith(prefix) for prefix in _SKIP_PATH_PREFIXES):
+                continue
+            
+            # Check exclusion list
+            if excludelist and any(path.startswith(exc) for exc in excludelist):
+                logger.debug("Skipping %s — matches exclusion pattern", path)
                 continue
 
             get_op = path_item.get("get")
@@ -87,13 +95,25 @@ class ApiSpecFetcher:
             if "200" not in responses and 200 not in responses:
                 continue
 
-            # Skip paths with required path parameters — we can't enumerate them
+            # Skip paths with required parameters (path or query) — we can't enumerate them
             parameters = get_op.get("parameters", []) + path_item.get("parameters", [])
             required_path_params = [
-                p for p in parameters if p.get("in") == "path" and p.get("required", True)
+                p for p in parameters 
+                if p.get("in") == "path" and p.get("required", True)
             ]
+            required_query_params = [
+                p for p in parameters 
+                if p.get("in") == "query" and p.get("required", True)
+            ]
+            
             if required_path_params:
-                logger.debug("Skipping %s — requires path parameters", path)
+                logger.debug("Skipping %s — requires path parameters: %s", 
+                           path, [p.get("name") for p in required_path_params])
+                continue
+            
+            if required_query_params:
+                logger.debug("Skipping %s — requires query parameters: %s", 
+                           path, [p.get("name") for p in required_query_params])
                 continue
 
             result.append(path)
@@ -113,7 +133,14 @@ class ApiSpecFetcher:
         path: str,
         params: dict[str, Any] | None = None,
     ) -> Any:
-        """Call a single GET endpoint and return the parsed JSON response."""
+        """Call a single GET endpoint and return the parsed JSON response.
+        
+        Raises:
+            httpx.TimeoutException: If request exceeds timeout
+            httpx.HTTPStatusError: If response status is 4xx or 5xx
+            httpx.RequestError: For network-related errors
+            ValueError: If response is not valid JSON
+        """
         url = base_url.rstrip("/") + path
         async with httpx.AsyncClient(
             auth=self._httpx_auth(),
@@ -121,6 +148,21 @@ class ApiSpecFetcher:
             timeout=self._timeout,
             follow_redirects=True,
         ) as client:
-            response = await client.get(url, params=params)
-            response.raise_for_status()
-            return response.json()
+            try:
+                response = await client.get(url, params=params)
+                response.raise_for_status()
+                return response.json()
+            except httpx.TimeoutException as exc:
+                logger.debug("Timeout fetching %s (>%ss)", url, self._timeout)
+                raise
+            except httpx.HTTPStatusError as exc:
+                logger.debug(
+                    "HTTP error fetching %s: %s %s",
+                    url,
+                    exc.response.status_code,
+                    exc.response.text[:200] if exc.response.text else ""
+                )
+                raise
+            except Exception as exc:
+                logger.debug("Error fetching %s: %s", url, exc)
+                raise

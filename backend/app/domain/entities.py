@@ -69,6 +69,8 @@ class Vault:
     api_auth_password: str | None = None
     api_auth_token: str | None = None
     api_endpoints: list[str] | None = None
+    api_exclude_endpoints: list[str] = field(default_factory=list)
+    api_timeout: float = 30.0
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=_utcnow)
     updated_at: datetime = field(default_factory=_utcnow)

@@ -69,6 +69,8 @@ class VaultRepositoryPG:
                 api_auth_password=vault.api_auth_password,
                 api_auth_token=vault.api_auth_token,
                 api_endpoints=vault.api_endpoints,
+                api_exclude_endpoints=vault.api_exclude_endpoints,
+                api_timeout=vault.api_timeout,
             )
         )
         await self._session.flush()
@@ -102,6 +104,8 @@ def _to_model(vault: Vault) -> VaultModel:
         api_auth_password=vault.api_auth_password,
         api_auth_token=vault.api_auth_token,
         api_endpoints=vault.api_endpoints,
+        api_exclude_endpoints=vault.api_exclude_endpoints,
+        api_timeout=vault.api_timeout,
     )
 
 
@@ -128,6 +132,8 @@ def _to_entity(model: VaultModel) -> Vault:
         api_auth_password=model.api_auth_password,
         api_auth_token=model.api_auth_token,
         api_endpoints=list(model.api_endpoints) if model.api_endpoints else None,
+        api_exclude_endpoints=model.api_exclude_endpoints or [],
+        api_timeout=model.api_timeout,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )

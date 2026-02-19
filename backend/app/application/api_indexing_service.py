@@ -213,13 +213,18 @@ class ApiIndexingService:
             username=vault.api_auth_username,
             password=vault.api_auth_password,
             token=vault.api_auth_token,
+            timeout=vault.api_timeout,
         )
 
         spec_url = _resolve_spec_url(vault)
         logger.info("Fetching OpenAPI spec from %s", spec_url)
         spec = await fetcher.fetch_spec(spec_url)
 
-        paths = fetcher.get_indexable_paths(spec, vault.api_endpoints)
+        paths = fetcher.get_indexable_paths(
+            spec, 
+            vault.api_endpoints, 
+            vault.api_exclude_endpoints
+        )
         if not paths:
             logger.warning("No indexable GET paths found in spec for vault %s", vault.id)
 
@@ -265,7 +270,16 @@ class ApiIndexingService:
                 response = await fetcher.fetch_endpoint(base_url, path)
             except Exception as exc:
                 fetch_errors += 1
-                logger.warning("Failed to fetch %s%s: %s", base_url, path, exc)
+                # Log detailed error information for debugging
+                error_type = type(exc).__name__
+                error_msg = str(exc)
+                logger.warning(
+                    "Failed to fetch %s%s: [%s] %s",
+                    base_url,
+                    path,
+                    error_type,
+                    error_msg[:200]  # Limit error message length
+                )
                 continue
 
             docs = self._transformer.transform(response, vault.id, path, base_url)
