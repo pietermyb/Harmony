@@ -23,6 +23,8 @@ export interface Vault {
   api_auth_token_set: boolean;
   api_auth_username: string | null;
   api_endpoints: string[] | null;
+  api_exclude_endpoints: string[] | null;
+  api_timeout: number;
   created_at: string;
   updated_at: string;
 }
