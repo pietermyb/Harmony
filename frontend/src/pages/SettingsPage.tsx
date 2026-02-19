@@ -34,7 +34,7 @@ export default function SettingsPage() {
   }, []);
 
   const cursorLink = useMemo(() => {
-    const config = JSON.stringify({ url: mcpUrl });
+    const config = JSON.stringify({ type: "http", url: mcpUrl });
     const encoded = btoa(config);
     return `cursor://anysphere.cursor-deeplink/mcp/install?name=${MCP_SERVER_NAME}&config=${encoded}`;
   }, [mcpUrl]);
@@ -49,7 +49,7 @@ export default function SettingsPage() {
   }, [mcpUrl]);
 
   const manualConfig = useMemo(
-    () => JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { url: mcpUrl } } }, null, 2),
+    () => JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { type: "http", url: mcpUrl } } }, null, 2),
     [mcpUrl],
   );
 

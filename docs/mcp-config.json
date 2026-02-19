@@ -1,6 +1,7 @@
 {
   "mcpServers": {
     "knowledge-vault": {
+      "type": "http",
       "url": "http://localhost:8000/mcp"
     }
   }
