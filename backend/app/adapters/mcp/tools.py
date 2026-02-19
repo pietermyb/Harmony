@@ -7,9 +7,16 @@ return concise responses optimised for AI agent consumption.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 from uuid import UUID
+
+_TOOL_TIMEOUT = 25.0  # seconds — just under the DB statement_timeout of 25s
+
+# Search results return a short preview to protect LLM context budget.
+# Call get_document with the result ID to retrieve the full content.
+_CONTENT_PREVIEW_CHARS = 500
 
 import structlog
 from fastapi import APIRouter, Depends, Query
@@ -86,7 +93,9 @@ def _resolve_vault_ids_from_list(
     summary="Search the knowledge vault for documentation",
     description=(
         "Semantic search across all indexed documentation vaults. "
-        "Returns the most relevant documentation chunks ranked by similarity score. "
+        "Returns ranked results with a short content preview (~500 chars) and a document ID. "
+        "Call get_document with the ID to read the full content of any result. "
+        "Keep top_k small (3–5) to avoid filling your context window. "
         "Optionally scope to specific vaults by name, or filter by product/capability. "
         "When user_id is provided, relevant memories are returned as additional context "
         "and the interaction is recorded for future recall."
@@ -94,7 +103,7 @@ def _resolve_vault_ids_from_list(
 )
 async def search_knowledge(
     query: str = Query(..., description="Natural language search query"),
-    top_k: int = Query(5, ge=1, le=50, description="Maximum results to return"),
+    top_k: int = Query(3, ge=1, le=20, description="Maximum results to return. Keep low (3-5) to avoid filling context."),
     vault_names: str | None = Query(
         None, 
         description="Comma-separated list of vault names to filter (e.g., 'backbase-io,internal-wiki'). Leave empty to search all vaults."
@@ -132,12 +141,18 @@ async def search_knowledge(
         except Exception:
             logger.warning("Memory context retrieval failed", user_id=user_id)
 
-    results = await search_service.search(
-        query=query,
-        top_k=top_k,
-        vault_ids=vault_ids,
-        filters=filters or None,
-    )
+    try:
+        results = await asyncio.wait_for(
+            search_service.search(
+                query=query,
+                top_k=top_k,
+                vault_ids=vault_ids,
+                filters=filters or None,
+            ),
+            timeout=_TOOL_TIMEOUT,
+        )
+    except asyncio.TimeoutError:
+        return {"query": query, "total": 0, "results": [], "error": "Search timed out — the embedding service may be slow. Please retry."}
 
     if user_id and results:
         try:
@@ -171,14 +186,16 @@ async def search_knowledge(
     response: dict[str, Any] = {
         "query": query,
         "total": len(results),
+        "hint": "Results contain a short preview. Call get_document(id) for full content.",
         "results": [
             {
                 "id": r["id"],
                 "vault_name": r["vault_name"],
                 "title": r["title"],
-                "content": r["content"],
+                "content_preview": r["content"][:_CONTENT_PREVIEW_CHARS],
+                "content_truncated": len(r["content"]) > _CONTENT_PREVIEW_CHARS,
                 "file_path": r["file_path"],
-                "score": r["score"],
+                "score": round(r["score"], 4),
                 "product": r.get("product", ""),
                 "capability": r.get("capability", ""),
                 "platform": r.get("platform", ""),
@@ -229,11 +246,20 @@ async def get_document(
     except VaultNotFound:
         pass
 
+    # Cap very large documents (e.g. large JSON API responses) to protect context budget.
+    # 8 000 chars ≈ 2 000 tokens — enough for a full readable document chunk.
+    _MAX_FULL_CHARS = 8_000
+    content = doc.content
+    content_truncated = len(content) > _MAX_FULL_CHARS
+    if content_truncated:
+        content = content[:_MAX_FULL_CHARS]
+
     return {
         "id": str(doc.id),
         "vault_name": vault_name,
         "title": doc.title,
-        "content": doc.content,
+        "content": content,
+        "content_truncated": content_truncated,
         "file_path": doc.file_path,
         "chunk_index": doc.chunk_index,
         "product": doc.product,
@@ -241,7 +267,6 @@ async def get_document(
         "capability": doc.capability,
         "platform": doc.platform,
         "content_type": doc.content_type,
-        "metadata": doc.metadata,
         "source_repo": doc.source_repo,
         "docs_url": docs_url,
     }
@@ -312,20 +337,22 @@ async def list_products(
     operation_id="list_sources",
     summary="List indexed source files with chunk counts",
     description=(
-        "Returns all indexed source files with their chunk counts. "
-        "Optionally filter by vault name and/or product."
+        "Returns indexed source files with their chunk counts (capped at 100). "
+        "Filter by vault name and/or product to narrow results."
     ),
 )
 async def list_sources(
     vault_name: str | None = Query(None, description="Filter by vault name"),
     product: str | None = Query(None, description="Filter by product name"),
+    limit: int = Query(100, ge=1, le=500, description="Maximum sources to return"),
     doc_repo: DocumentRepositoryPG = Depends(get_document_repo),
     vault_service: VaultService = Depends(get_vault_service),
 ) -> list[dict[str, Any]]:
     vault_ids = await _resolve_vault_ids(
         [vault_name] if vault_name else None, vault_service
     )
-    return await doc_repo.list_sources(vault_ids=vault_ids, product=product)
+    sources = await doc_repo.list_sources(vault_ids=vault_ids, product=product)
+    return sources[:limit]
 
 
 @router.get(
@@ -471,15 +498,21 @@ async def forget(
 )
 async def list_memories(
     user_id: str = Query(..., description="User or agent identifier"),
-    limit: int = Query(50, ge=1, le=200, description="Maximum memories to return"),
+    limit: int = Query(20, ge=1, le=50, description="Maximum memories to return. Keep low to avoid filling context."),
     memory_service: MemoryService = Depends(get_memory_service),
 ) -> dict[str, Any]:
     try:
         memories = await memory_service.list_memories(user_id)
-        return {"user_id": user_id, "total": len(memories), "memories": memories[:limit]}
+        sliced = memories[:limit]
+        return {
+            "user_id": user_id,
+            "total": len(memories),
+            "returned": len(sliced),
+            "memories": sliced,
+        }
     except Exception:
         logger.exception("list_memories failed", user_id=user_id)
-        return {"user_id": user_id, "total": 0, "memories": []}
+        return {"user_id": user_id, "total": 0, "returned": 0, "memories": []}
 
 
 @router.get(

@@ -22,10 +22,12 @@ def setup_mcp(app: FastAPI) -> FastApiMCP:
         include_tags=["mcp"],
     )
     # Streamable HTTP transport (MCP 2025-03-26 spec) — POST /mcp
+    # Kept for programmatic API consumers and future Cursor support.
     mcp.mount_http()
     # Legacy SSE transport — GET /sse + POST /sse/messages/
-    # Required for Cursor compatibility: the Streamable HTTP GET /mcp SSE stream
-    # never sends an initial event, causing Cursor to block indefinitely.
-    # The SSE transport immediately emits an 'endpoint' event on connect, unblocking the client.
+    # Cursor uses this path: it always probes POST /sse first (→ 405 Method Not Allowed),
+    # then falls back to GET /sse (SSE stream) which immediately emits an 'endpoint' event.
+    # The Streamable HTTP GET /mcp stream never sends an initial event, causing Cursor to
+    # block indefinitely — which is why we keep both transports mounted.
     mcp.mount_sse()
     return mcp
