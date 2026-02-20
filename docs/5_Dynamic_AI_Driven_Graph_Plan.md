@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Replace the hardcoded Product/Capability/Platform classification** — originally designed for Backbase.io documentation — with a **dynamic, AI-driven tagging system**. During indexing the LLM extracts **topics, technologies, entities, and domains** from each document. The knowledge graph is then driven by these tags, using **tag co-occurrence** and shared concepts to form edges between documents.
+**Replace the hardcoded Product/Capability/Platform classification** with a **dynamic, AI-driven tagging system**. During indexing the LLM extracts **topics, technologies, entities, and domains** from each document. The knowledge graph is then driven by these tags, using **tag co-occurrence** and shared concepts to form edges between documents.
 
 This makes the graph meaningful for **any** content — CVs, REST APIs, markdown notes, code documentation — not just product-oriented docs.
 
@@ -46,7 +46,7 @@ flowchart TD
 |---|---|---|
 | `topic` | Subject, theme, or concept the document covers | "Authentication", "OAuth 2.0", "Fitness Tracking" |
 | `technology` | Technologies, tools, frameworks, or languages mentioned | "Python", "PostgreSQL", "React", "Kubernetes" |
-| `entity` | Named entities: organisations, products, people, frameworks | "Backbase", "AWS", "FastAPI" |
+| `entity` | Named entities: organisations, products, people, frameworks | "Microsoft", "AWS", "FastAPI" |
 | `domain` | Business or knowledge domain | "Banking", "Healthcare", "DevOps", "Finance" |
 | `content_type` | Type of content (replaces the old fixed column) | "guide", "api-reference", "tutorial", "overview" |
 
@@ -126,7 +126,7 @@ Analyze this document and extract classification tags.
 Return ONLY a JSON object with these fields:
 - "topics": list of 1-5 subjects or themes (e.g. "Authentication", "Data Modelling")
 - "technologies": list of 0-5 technologies, tools, or languages mentioned (e.g. "Python", "Kafka")
-- "entities": list of 0-3 key named entities: organisations, products, frameworks (e.g. "AWS", "Backbase")
+- "entities": list of 0-3 key named entities: organisations, products, frameworks (e.g. "AWS", "Google")
 - "domain": a single business/knowledge domain (e.g. "Banking", "DevOps", "Fitness") or ""
 - "content_type": one of "guide", "api-reference", "tutorial", "overview", "release-notes",
   "specification", "data", "presentation", "documentation", "cv", "other"
@@ -143,7 +143,7 @@ Returns:
 {
   "topics": ["Authentication", "OAuth 2.0", "Security"],
   "technologies": ["Python", "FastAPI", "PostgreSQL"],
-  "entities": ["Backbase", "AWS"],
+  "entities": ["Microsoft", "AWS"],
   "domain": "Banking",
   "content_type": "api-reference"
 }

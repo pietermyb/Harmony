@@ -113,7 +113,7 @@ class ClassificationService:
             '- "technologies": list of 0-5 technologies, tools, or languages mentioned '
             '(e.g. "Python", "Kafka")\n'
             '- "entities": list of 0-3 key named entities: organisations, products, '
-            'frameworks (e.g. "AWS", "Backbase")\n'
+            'frameworks (e.g. "AWS", "Google")\n'
             '- "domain": a single business/knowledge domain '
             '(e.g. "Banking", "DevOps", "Fitness") or ""\n'
             '- "content_type": one of "guide", "api-reference", "tutorial", "overview", '

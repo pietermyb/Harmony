@@ -1,7 +1,7 @@
 {
   "name": "Harmony Knowledge Vault",
   "description": "Multi-vault RAG knowledge platform with semantic search, document management, and AI memory",
-  "icon": "https://raw.githubusercontent.com/backbase/Harmony/main/frontend/public/favicon.svg",
+  "icon": "",
   "servers": {
     "harmony-knowledge-vault": {
       "command": "",
