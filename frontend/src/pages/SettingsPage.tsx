@@ -21,6 +21,16 @@ function VSCodeIcon() {
   );
 }
 
+function AntiGravityIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="currentColor" opacity="0.15"/>
+      <path d="M12 2L2 22h20L12 2zm0 5.5L17.5 19h-11L12 7.5z" fill="currentColor"/>
+    </svg>
+  );
+}
+
+
 const PROVIDER_TYPES: { value: ProviderType; label: string }[] = [
   { value: "openai", label: "OpenAI" },
   { value: "openrouter", label: "OpenRouter" },
@@ -361,7 +371,7 @@ function ProviderConfigCard({
 
 export default function SettingsPage() {
   const [mcpUrl, setMcpUrl] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   const [providers, setProviders] = useState<AIProviderConfig[]>([]);
 
   const loadProviders = useCallback(async () => {
@@ -403,6 +413,11 @@ export default function SettingsPage() {
 
   const manualConfig = useMemo(
     () => JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { type: "http", url: mcpUrl } } }, null, 2),
+    [mcpUrl],
+  );
+
+  const claudeConfig = useMemo(
+    () => JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { command: "npx", args: ["-y", "mcp-remote", mcpUrl.replace(/\/mcp$/, "/sse")] } } }, null, 2),
     [mcpUrl],
   );
 
@@ -508,7 +523,7 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-text-primary mb-1">Manual setup</h3>
+              <h3 className="text-sm font-semibold text-text-primary mb-1">Cursor / VS Code / Windsurf</h3>
               <p className="text-xs text-text-muted mb-3">
                 Add this JSON to your editor's MCP configuration file.
               </p>
@@ -518,6 +533,29 @@ export default function SettingsPage() {
                 </pre>
                 <button
                   onClick={copyConfig}
+                  className="absolute top-2 right-2 rounded-md bg-surface-tertiary px-2.5 py-1 text-xs text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
+                >
+                  {copied ? "Copied!" : "Copy"}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-semibold text-text-primary mb-1">Claude Desktop</h3>
+              <p className="text-xs text-text-muted mb-3">
+                Add this to <code className="text-text-secondary">claude_desktop_config.json</code>.
+                Claude Desktop requires <code className="text-text-secondary">mcp-remote</code> for HTTP-based MCP servers.
+              </p>
+              <div className="relative">
+                <pre className="bg-surface-primary border border-border-primary text-text-secondary rounded-lg p-4 text-xs font-mono overflow-x-auto leading-relaxed">
+                  {claudeConfig}
+                </pre>
+                <button
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(claudeConfig);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
                   className="absolute top-2 right-2 rounded-md bg-surface-tertiary px-2.5 py-1 text-xs text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
                 >
                   {copied ? "Copied!" : "Copy"}

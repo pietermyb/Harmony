@@ -749,7 +749,7 @@ Add a provider settings UI to the Settings page.
 
 **File: `README.md`**
 
-- [ ] **6.1.2** Add one-click MCP install badges for Cursor and Claude Desktop at the top of the README
+- [x] **6.1.2** Add one-click MCP install badges for Cursor and Claude Desktop at the top of the README
 - [x] **6.1.3** Update the Environment Variables table to remove all AI settings and add a note that provider config is managed via the API
 - [x] **6.1.4** Add a "Configuring AI Providers" section explaining the two slots and how to set them up via UI or API
 
