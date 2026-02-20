@@ -26,6 +26,7 @@ fastapi-mcp>=0.4.0
 
 # Memory layer
 mem0ai>=0.1.29
+ollama>=0.4.0
 
 # Logging
 python-json-logger>=3.2.0
