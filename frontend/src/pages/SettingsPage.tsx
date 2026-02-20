@@ -421,10 +421,15 @@ export default function SettingsPage() {
     [mcpUrl],
   );
 
-  const copyConfig = async () => {
-    await navigator.clipboard.writeText(manualConfig);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const antigravityConfig = useMemo(
+    () => JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { type: "http", url: mcpUrl } } }, null, 2),
+    [mcpUrl],
+  );
+
+  const copyToClipboard = async (text: string, key: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(key);
+    setTimeout(() => setCopied(null), 2000);
   };
 
   return (
@@ -503,6 +508,13 @@ export default function SettingsPage() {
                   <VSCodeIcon />
                   Add to VS Code
                 </a>
+                <button
+                  onClick={() => copyToClipboard(antigravityConfig, "antigravity")}
+                  className="inline-flex items-center gap-2.5 rounded-lg border border-border-primary bg-surface-tertiary px-5 py-2.5 text-sm font-medium text-text-primary shadow-sm hover:bg-surface-hover hover:border-border-secondary transition-all"
+                >
+                  <AntiGravityIcon />
+                  {copied === "antigravity" ? "Copied! Paste in mcp_config.json" : "Add to AntiGravity"}
+                </button>
               </div>
             </div>
 
@@ -532,10 +544,28 @@ export default function SettingsPage() {
                   {manualConfig}
                 </pre>
                 <button
-                  onClick={copyConfig}
+                  onClick={() => copyToClipboard(manualConfig, "manual")}
                   className="absolute top-2 right-2 rounded-md bg-surface-tertiary px-2.5 py-1 text-xs text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
                 >
-                  {copied ? "Copied!" : "Copy"}
+                  {copied === "manual" ? "Copied!" : "Copy"}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-semibold text-text-primary mb-1">Google AntiGravity</h3>
+              <p className="text-xs text-text-muted mb-3">
+                Open the <strong>...</strong> menu in the Agent panel, select <strong>Manage MCP Servers</strong> &rarr; <strong>View raw config</strong>, then paste this into <code className="text-text-secondary">mcp_config.json</code>.
+              </p>
+              <div className="relative">
+                <pre className="bg-surface-primary border border-border-primary text-text-secondary rounded-lg p-4 text-xs font-mono overflow-x-auto leading-relaxed">
+                  {antigravityConfig}
+                </pre>
+                <button
+                  onClick={() => copyToClipboard(antigravityConfig, "antigravity-config")}
+                  className="absolute top-2 right-2 rounded-md bg-surface-tertiary px-2.5 py-1 text-xs text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
+                >
+                  {copied === "antigravity-config" ? "Copied!" : "Copy"}
                 </button>
               </div>
             </div>
@@ -551,14 +581,10 @@ export default function SettingsPage() {
                   {claudeConfig}
                 </pre>
                 <button
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(claudeConfig);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
+                  onClick={() => copyToClipboard(claudeConfig, "claude")}
                   className="absolute top-2 right-2 rounded-md bg-surface-tertiary px-2.5 py-1 text-xs text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
                 >
-                  {copied ? "Copied!" : "Copy"}
+                  {copied === "claude" ? "Copied!" : "Copy"}
                 </button>
               </div>
             </div>
