@@ -26,11 +26,12 @@ class AIProviderService:
 
     async def save_config(self, config: AIProviderConfig) -> AIProviderConfig:
         if config.provider_type != ProviderType.OLLAMA and not config.api_key:
-            raise ValueError(
-                f"api_key is required for provider type '{config.provider_type.value}'"
-            )
-        if config.slot == ProviderSlot.EMBEDDING and config.embedding_dim is None:
-            raise ValueError("embedding_dim is required for the embedding slot")
+            existing = await self._repo.get_by_slot(config.slot.value)
+            if not existing or not existing.api_key:
+                raise ValueError(
+                    f"api_key is required for provider type '{config.provider_type.value}'"
+                )
+            config.api_key = existing.api_key
 
         saved = await self._repo.upsert(config)
         self.invalidate_cache(config.slot)

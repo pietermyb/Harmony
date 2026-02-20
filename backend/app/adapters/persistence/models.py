@@ -96,7 +96,7 @@ class DocumentModel(Base):
     content_type: Mapped[str] = mapped_column(String(100), default="", index=True)
 
     embedding: Mapped[list[float] | None] = mapped_column(
-        Vector(1536), nullable=True
+        Vector(), nullable=True
     )
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

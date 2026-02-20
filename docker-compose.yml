@@ -20,6 +20,8 @@ services:
       context: .
       dockerfile: docker/Dockerfile.backend
     env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${BACKEND_HOST_PORT:-8001}:8000"
     volumes:

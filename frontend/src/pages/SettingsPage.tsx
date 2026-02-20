@@ -40,7 +40,7 @@ const PROVIDER_TYPES: { value: ProviderType; label: string }[] = [
 const DEFAULT_BASES: Record<ProviderType, string> = {
   openai: "https://api.openai.com/v1",
   openrouter: "https://openrouter.ai/api/v1",
-  ollama: "http://localhost:11434",
+  ollama: "http://host.docker.internal:11434",
 };
 
 interface ProviderFormState {
@@ -155,6 +155,13 @@ function ProviderConfigCard({
     setTesting(true);
     setTestResult(null);
     try {
+      await api.saveProvider(slot, {
+        provider_type: form.provider_type,
+        api_base: form.api_base,
+        api_key: form.api_key || null,
+        model: form.model,
+        embedding_dim: form.embedding_dim ? parseInt(form.embedding_dim) : null,
+      });
       const result = await api.testProvider(slot);
       setTestResult(result);
     } catch (e: any) {
@@ -350,7 +357,7 @@ function ProviderConfigCard({
           </button>
           <button
             onClick={handleTest}
-            disabled={testing || !config}
+            disabled={testing || !form.model}
             className="rounded-lg border border-border-primary bg-surface-tertiary px-5 py-2 text-sm font-medium text-text-primary hover:bg-surface-hover transition-colors disabled:opacity-50"
           >
             {testing ? "Testing..." : "Test Connection"}

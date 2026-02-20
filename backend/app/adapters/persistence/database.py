@@ -80,13 +80,68 @@ async def init_db() -> None:
         for stmt in migrations:
             await conn.execute(text(stmt))
 
-        await conn.execute(
-            text(
-                "CREATE INDEX IF NOT EXISTS idx_documents_embedding_hnsw "
-                "ON documents USING hnsw (embedding vector_cosine_ops) "
-                "WITH (m = 16, ef_construction = 64)"
+        # Ensure the embedding column accepts the configured dimension.
+        # Older schema versions hardcoded vector(1536); read the current
+        # embedding provider config and reconcile the column + HNSW index.
+        from app.adapters.persistence.ai_provider_repo import AIProviderRepository
+        from app.adapters.persistence.models import AIProviderModel
+
+        emb_row = (
+            await conn.execute(
+                text(
+                    "SELECT embedding_dim FROM ai_providers "
+                    "WHERE slot = 'embedding' AND embedding_dim IS NOT NULL "
+                    "LIMIT 1"
+                )
             )
-        )
+        ).fetchone()
+        desired_dim: int | None = emb_row[0] if emb_row else None
+
+        col_info = (
+            await conn.execute(
+                text(
+                    "SELECT atttypmod FROM pg_attribute "
+                    "WHERE attrelid = 'documents'::regclass "
+                    "AND attname = 'embedding'"
+                )
+            )
+        ).fetchone()
+        current_dim: int | None = None
+        if col_info and col_info[0] != -1:
+            current_dim = col_info[0]
+
+        if desired_dim and current_dim != desired_dim:
+            await conn.execute(
+                text("DROP INDEX IF EXISTS idx_documents_embedding_hnsw")
+            )
+            await conn.execute(
+                text(
+                    f"ALTER TABLE documents "
+                    f"ALTER COLUMN embedding TYPE vector({desired_dim}) "
+                    f"USING NULL::vector({desired_dim})"
+                )
+            )
+            current_dim = desired_dim
+        elif current_dim and not desired_dim:
+            await conn.execute(
+                text("DROP INDEX IF EXISTS idx_documents_embedding_hnsw")
+            )
+            await conn.execute(
+                text(
+                    "ALTER TABLE documents "
+                    "ALTER COLUMN embedding TYPE vector USING embedding::vector"
+                )
+            )
+            current_dim = None
+
+        if current_dim:
+            await conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS idx_documents_embedding_hnsw "
+                    "ON documents USING hnsw (embedding vector_cosine_ops) "
+                    "WITH (m = 16, ef_construction = 64)"
+                )
+            )
 
         # ---------------------------------------------------------------------------
         # Performance indexes (all idempotent via IF NOT EXISTS)
