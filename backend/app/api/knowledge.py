@@ -40,6 +40,12 @@ async def add_knowledge(
     request: CreateKnowledgeRequest,
     service: KnowledgeService = Depends(get_knowledge_service),
 ):
+    if not service.has_embedder:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=503,
+            detail="Embedding provider not configured. Configure it via PUT /api/providers/embedding",
+        )
     doc = await service.add_knowledge(
         vault_id=request.vault_id,
         title=request.title,

@@ -7,8 +7,10 @@ import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import openai
+if TYPE_CHECKING:
+    from app.adapters.ai.protocols import AIProvider
 
 logger = logging.getLogger(__name__)
 
@@ -47,19 +49,8 @@ class ClassificationResult:
 
 
 class ClassificationService:
-    def __init__(
-        self,
-        endpoint: str,
-        api_key: str,
-        api_version: str,
-        deployment: str,
-    ) -> None:
-        self._client = openai.AsyncAzureOpenAI(
-            azure_endpoint=endpoint,
-            api_key=api_key,
-            api_version=api_version,
-        )
-        self._deployment = deployment
+    def __init__(self, ai_provider: AIProvider | None = None) -> None:
+        self._ai_provider = ai_provider
 
     async def classify_document(
         self,
@@ -69,14 +60,15 @@ class ClassificationService:
         known_products: list[str] | None = None,
         known_capabilities: list[str] | None = None,
     ) -> ClassificationResult:
-        try:
-            result = await self._classify_with_llm(
-                title, content_snippet, known_products or [], known_capabilities or []
-            )
-            if result and (result.product or result.capability or result.content_type):
-                return result
-        except Exception:
-            logger.warning("LLM classification failed, using heuristics", exc_info=True)
+        if self._ai_provider is not None:
+            try:
+                result = await self._classify_with_llm(
+                    title, content_snippet, known_products or [], known_capabilities or []
+                )
+                if result and (result.product or result.capability or result.content_type):
+                    return result
+            except Exception:
+                logger.warning("LLM classification failed, using heuristics", exc_info=True)
 
         return self._classify_with_heuristics(title, file_path)
 
@@ -116,14 +108,13 @@ class ClassificationService:
             prompt += f"Content excerpt:\n{content[:800]}\n"
         prompt += "\nRespond with ONLY the JSON object:"
 
-        response = await self._client.chat.completions.create(
-            model=self._deployment,
-            messages=[{"role": "user", "content": prompt}],
+        assert self._ai_provider is not None
+        raw = await self._ai_provider.chat_completion(
+            [{"role": "user", "content": prompt}],
             max_tokens=200,
             temperature=0.1,
         )
 
-        raw = (response.choices[0].message.content or "").strip()
         match = re.search(r"\{.*\}", raw, re.DOTALL)
         if not match:
             return None

@@ -19,8 +19,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.config import settings
-
 from .database import Base
 
 
@@ -98,7 +96,7 @@ class DocumentModel(Base):
     content_type: Mapped[str] = mapped_column(String(100), default="", index=True)
 
     embedding: Mapped[list[float] | None] = mapped_column(
-        Vector(settings.EMBEDDING_DIM), nullable=True
+        Vector(1536), nullable=True
     )
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
@@ -129,3 +127,22 @@ class IndexingJobModel(Base):
     error_message: Mapped[str] = mapped_column(Text, default="")
 
     vault: Mapped[VaultModel] = relationship(back_populates="indexing_jobs")
+
+
+class AIProviderModel(Base):
+    __tablename__ = "ai_providers"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    slot: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    provider_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    api_base: Mapped[str] = mapped_column(Text, default="")
+    api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    model: Mapped[str] = mapped_column(String(255), default="")
+    embedding_dim: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )

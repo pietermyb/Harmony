@@ -1,5 +1,6 @@
 import type {
   AddMemoryRequest,
+  AIProviderConfig,
   ClassificationResult,
   ClassifyDocumentRequest,
   ClassifyRequest,
@@ -12,9 +13,11 @@ import type {
   IndexingJob,
   MemorySearchResponse,
   MemoryStatsResponse,
+  ModelListResponse,
   SearchFacets,
   SearchResponse,
   SuggestItem,
+  TestResult,
   UploadResult,
   Vault,
   VaultStatusResponse,
@@ -146,6 +149,18 @@ export const api = {
       { method: "DELETE" },
     ),
   getMemoryStats: () => request<MemoryStatsResponse>("/memory/stats"),
+
+  // Providers
+  fetchProviders: () => request<AIProviderConfig[]>("/providers"),
+  fetchProvider: (slot: string) => request<AIProviderConfig>(`/providers/${slot}`),
+  saveProvider: (slot: string, config: Omit<AIProviderConfig, "slot" | "enabled">) =>
+    request<AIProviderConfig>(`/providers/${slot}`, { method: "PUT", body: JSON.stringify(config) }),
+  deleteProvider: (slot: string) =>
+    request<void>(`/providers/${slot}`, { method: "DELETE" }),
+  fetchModels: (slot: string, freeOnly = false) =>
+    request<ModelListResponse>(`/providers/${slot}/models?free_only=${freeOnly}`),
+  testProvider: (slot: string) =>
+    request<TestResult>(`/providers/${slot}/test`, { method: "POST" }),
 
   // Classification
   classifyDocument: (data: ClassifyRequest) =>

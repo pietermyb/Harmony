@@ -5,7 +5,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.persistence.database import get_session
-from app.adapters.persistence.models import IndexingJobModel, VaultModel
+from app.adapters.persistence.models import AIProviderModel, IndexingJobModel, VaultModel
 from app.config import settings
 
 router = APIRouter()
@@ -22,6 +22,8 @@ async def health(session: AsyncSession = Depends(get_session)):
     vault_count = 0
     index_status: dict | None = None
     memory_count: int | None = None
+    embedding_provider: dict | None = None
+    ai_provider: dict | None = None
 
     if db_ok:
         try:
@@ -51,17 +53,27 @@ async def health(session: AsyncSession = Depends(get_session)):
                     "documents_processed": latest_job.documents_processed,
                 }
 
-            # Memory count (Story 8.3.2)
             if settings.MEM0_ENABLED:
                 try:
-                    # Query mem0_memories table if it exists
                     result = await session.execute(
                         text("SELECT COUNT(*) FROM mem0_memories")
                     )
                     memory_count = result.scalar() or 0
                 except Exception:
-                    # Table might not exist yet
                     memory_count = None
+
+            # Provider status
+            provider_rows = await session.execute(select(AIProviderModel))
+            for row in provider_rows.scalars().all():
+                info = {
+                    "status": "configured",
+                    "provider_type": row.provider_type,
+                    "model": row.model,
+                }
+                if row.slot == "embedding":
+                    embedding_provider = info
+                elif row.slot == "ai":
+                    ai_provider = info
 
         except Exception:
             pass
@@ -73,6 +85,8 @@ async def health(session: AsyncSession = Depends(get_session)):
         "last_index": index_status,
         "backend_port": settings.BACKEND_HOST_PORT,
         "mem0_enabled": settings.MEM0_ENABLED,
+        "embedding_provider": embedding_provider or {"status": "not_configured"},
+        "ai_provider": ai_provider or {"status": "not_configured"},
     }
 
     if memory_count is not None:

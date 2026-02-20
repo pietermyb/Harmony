@@ -14,12 +14,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.mcp.server import setup_mcp
 from app.adapters.memory import create_mem0_client, set_mem0_client
+from app.adapters.persistence.ai_provider_repo import AIProviderRepository
 from app.adapters.persistence.database import async_session_factory, init_db
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.adapters.persistence.vault_repo import VaultRepositoryPG
 from app.api import api_router
+from app.application.ai_provider_service import AIProviderService
 from app.config import settings
-from app.domain.entities import MetadataExtraction, SourceType, Vault
+from app.domain.entities import MetadataExtraction, ProviderSlot, SourceType, Vault
 from app.logging_config import setup_logging
 from app.middleware import RequestIDMiddleware, register_exception_handlers
 from app.workers.indexing_worker import start_indexing_task
@@ -34,7 +36,19 @@ async def lifespan(app: FastAPI):
     await init_db()
     logger.info("Database initialised")
 
-    mem0_client = create_mem0_client(settings)
+    # Load AI provider configs from DB for mem0 initialisation
+    embedding_config = None
+    ai_config = None
+    async with async_session_factory() as session:
+        ai_svc = AIProviderService(repo=AIProviderRepository(session))
+        embedding_config = await ai_svc.get_config(ProviderSlot.EMBEDDING)
+        ai_config = await ai_svc.get_config(ProviderSlot.AI)
+
+    mem0_client = create_mem0_client(
+        settings,
+        embedding_config=embedding_config,
+        ai_config=ai_config,
+    )
     set_mem0_client(mem0_client)
     if mem0_client:
         logger.info("mem0 memory layer initialised")
@@ -56,12 +70,7 @@ async def lifespan(app: FastAPI):
 
 
 async def _recover_stuck_jobs() -> None:
-    """On startup, mark any jobs left in 'running' or 'pending' state as failed.
-
-    These are orphaned jobs from a previous process that was killed or
-    restarted mid-indexing. They will never complete on their own.
-    """
-    from app.domain.entities import IndexingStatus
+    """On startup, mark any jobs left in 'running' or 'pending' state as failed."""
     from sqlalchemy import text
 
     async with async_session_factory() as session:

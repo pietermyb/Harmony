@@ -86,6 +86,13 @@ async def search(
                 "Memory context retrieval failed", user_id=request.user_id
             )
 
+    if not service.has_embedder:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=503,
+            detail="Embedding provider not configured. Configure it via PUT /api/providers/embedding",
+        )
+
     try:
         results = await service.search(
             query=request.query,
@@ -98,15 +105,8 @@ async def search(
             "Search failed",
             error=str(e),
             query=request.query,
-            exc_info=True
+            exc_info=True,
         )
-        # Check if it's an Azure OpenAI configuration issue
-        if "azure_endpoint" in str(e).lower() or "api_key" in str(e).lower():
-            from fastapi import HTTPException
-            raise HTTPException(
-                status_code=503,
-                detail="Search service not configured. Please set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY in environment variables."
-            )
         raise
 
     # Record interaction for memory if user_id provided and results found

@@ -141,6 +141,14 @@ async def search_knowledge(
         except Exception:
             logger.warning("Memory context retrieval failed", user_id=user_id)
 
+    if not search_service.has_embedder:
+        return {
+            "query": query,
+            "total": 0,
+            "results": [],
+            "error": "Embedding provider not configured. Configure it via PUT /api/providers/embedding",
+        }
+
     try:
         results = await asyncio.wait_for(
             search_service.search(

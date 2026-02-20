@@ -14,12 +14,16 @@ class KnowledgeService:
     def __init__(
         self,
         document_repo: DocumentRepository,
-        embedder: EmbeddingPort,
+        embedder: EmbeddingPort | None,
         vault_repo: VaultRepository,
     ) -> None:
         self._doc_repo = document_repo
         self._embedder = embedder
         self._vault_repo = vault_repo
+
+    @property
+    def has_embedder(self) -> bool:
+        return self._embedder is not None
 
     async def add_knowledge(
         self,

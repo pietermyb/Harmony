@@ -5,7 +5,7 @@ A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, sear
 ## What It Does
 
 - **Multi-vault knowledge management** — register any number of knowledge sources (git repos, local docs, manual entries) and search across all of them or drill into one
-- **Semantic search** — find answers by meaning, not just keywords, powered by OpenAI embeddings and pgVector
+- **Semantic search** — find answers by meaning, not just keywords, powered by pluggable AI providers (OpenAI, OpenRouter, Ollama) and pgVector
 - **MCP server** — use the vault directly from Cursor, Claude, or any MCP-compatible client
 - **Version-aware indexing** — automatically detect and index only the latest documentation version per product (configurable per vault)
 - **Structured metadata** — extract product, capability, platform, and content type from file paths for faceted filtering
@@ -16,7 +16,7 @@ A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, sear
 | Layer | Technology |
 |---|---|
 | Document Processing | Docling (HybridChunker) |
-| Embeddings | Azure OpenAI (`text-embedding-3-small`) |
+| AI Providers | OpenAI / Azure OpenAI / OpenRouter / Ollama (pluggable) |
 | Vector Store | PostgreSQL 16 + pgVector (HNSW index) |
 | Backend | Python 3.12, FastAPI, structlog |
 | MCP Server | fastapi-mcp |
@@ -27,12 +27,12 @@ A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, sear
 
 ```bash
 # 1. Clone and configure
-cp .env.example .env          # edit: set AZURE_OPENAI_API_KEY
+cp .env.example .env
 
 # 2. Launch everything
-docker compose up --build      # or: podman-compose up --build
+docker compose up --build      # or: podman compose up --build
 
-# 3. Open
+# 3. Open the UI and configure AI providers in Settings
 #   UI:  http://localhost:3001
 #   API: http://localhost:8001/api/health
 #   MCP: http://localhost:8001/mcp
@@ -124,18 +124,38 @@ Add an entry to `backend/seed_vaults.json` to have it auto-created on first star
 }
 ```
 
+## Configuring AI Providers
+
+Harmony uses a **pluggable AI provider system** with two independently configurable slots:
+
+| Slot | Purpose | Consumed by |
+|------|---------|-------------|
+| **Embedding Provider** | Generate vector embeddings | Search, Indexing, Knowledge |
+| **AI Provider** | Chat completion / LLM tasks | Classification, mem0 memory |
+
+Each slot supports **OpenAI**, **OpenRouter**, and **Ollama**. Configure via the Settings page in the UI, or via the API:
+
+```bash
+# Configure embedding provider (e.g. Ollama, local and free)
+curl -X PUT http://localhost:8001/api/providers/embedding \
+  -H "Content-Type: application/json" \
+  -d '{"provider_type": "ollama", "api_base": "http://host.docker.internal:11434", "model": "nomic-embed-text", "embedding_dim": 768}'
+
+# Configure AI provider (e.g. OpenRouter)
+curl -X PUT http://localhost:8001/api/providers/ai \
+  -H "Content-Type: application/json" \
+  -d '{"provider_type": "openrouter", "api_base": "https://openrouter.ai/api/v1", "api_key": "sk-or-...", "model": "meta-llama/llama-3.1-70b-instruct"}'
+```
+
+No AI settings are stored in `.env` — all provider configuration is managed via the API and stored in the database.
+
 ## Environment Variables
 
-All platform-level settings are in `.env`. Vault-specific config lives in the database.
+All platform-level settings are in `.env`. AI provider config is managed via the API (`GET/PUT /api/providers/{slot}`).
 
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://vault:vault@db:5432/knowledgevault` | Async DB connection string |
-| `AZURE_OPENAI_ENDPOINT` | — | Azure OpenAI endpoint URL |
-| `AZURE_OPENAI_API_KEY` | — | API key for embeddings |
-| `AZURE_OPENAI_API_VERSION` | `2023-05-15` | Azure OpenAI API version |
-| `EMBEDDING_DEPLOYMENT` | `text-embedding-3-small` | Embedding model deployment name |
-| `EMBEDDING_DIM` | `1536` | Embedding vector dimensions |
 | `REPO_CACHE_DIR` | `/data/repo-cache` | Git clone cache directory |
 | `CHUNK_MAX_TOKENS` | `512` | Max tokens per document chunk |
 | `AUTO_SEED_VAULTS` | `true` | Seed default vaults on first start |
@@ -143,10 +163,6 @@ All platform-level settings are in `.env`. Vault-specific config lives in the da
 | `LOG_FORMAT` | `json` | `json` for structured, `console` for human-readable |
 | `CORS_ORIGINS` | `http://localhost:3000` | Allowed CORS origins |
 | `MEM0_ENABLED` | `false` | Enable mem0 persistent AI memory layer |
-| `MEM0_LLM_DEPLOYMENT` | `gpt-5` | Chat completion model for fact extraction (must be a chat model, not embedding) |
-| `MEM0_LLM_API_VERSION` | `2024-12-01-preview` | API version for mem0 LLM |
-| `MEM0_LLM_TEMPERATURE` | `0.1` | Temperature for mem0 LLM |
-| `MEM0_LLM_MAX_TOKENS` | `2000` | Max tokens for mem0 LLM responses |
 
 ## mem0 Memory Layer (Optional)
 
@@ -155,29 +171,16 @@ The platform includes an optional **persistent AI memory layer** powered by [mem
 ### Architecture
 
 - **Vector Store**: Reuses existing PostgreSQL + pgVector (separate `mem0_memories` table)
-- **Embeddings**: Reuses `EMBEDDING_DEPLOYMENT` (e.g., `text-embedding-3-small`)
-- **LLM**: Requires a **chat completion model** (e.g., `gpt-5`) for fact extraction and memory deduplication — this is separate from the embedding model
+- **Embeddings**: Uses the configured **embedding provider** slot
+- **LLM**: Uses the configured **AI provider** slot for fact extraction and memory deduplication
 - **Isolation**: Each `user_id` gets isolated memories (multi-tenant ready)
 
 ### Enabling mem0
 
-1. **Set environment variables** in `.env`:
-   ```bash
-   MEM0_ENABLED=true
-   MEM0_LLM_DEPLOYMENT=gpt-5
-   MEM0_LLM_API_VERSION=2024-12-01-preview
-   ```
-
-2. **Restart the stack**:
-   ```bash
-   docker compose restart backend
-   ```
-
-3. **Verify activation**:
-   ```bash
-   curl http://localhost:8001/api/health
-   # Look for: "mem0_enabled": true
-   ```
+1. **Set `MEM0_ENABLED=true`** in `.env`
+2. **Configure both AI provider slots** (embedding + AI) via the Settings page or API
+3. **Restart the stack**: `docker compose restart backend` (or `podman compose restart backend`)
+4. **Verify**: `curl http://localhost:8001/api/health` — look for `"mem0_enabled": true`
 
 ### Using Memory in the UI
 
@@ -237,23 +240,23 @@ MCP tools automatically support memory when `user_id` is provided:
 
 **"Memory layer is disabled" in UI**:
 - Verify `MEM0_ENABLED=true` in `.env`
-- Check `MEM0_LLM_DEPLOYMENT` points to a valid chat completion model (not an embedding model)
-- Restart backend: `docker compose restart backend`
+- Ensure both AI provider slots (embedding + AI) are configured via Settings or API
+- Restart backend: `docker compose restart backend` (or `podman compose restart backend`)
 
 **"Memory count not showing in health endpoint"**:
 - The `mem0_memories` table is created on first memory operation
 - Trigger a search with `user_id` or add a memory via the API
 
-**"LLM errors in logs"**:
-- Ensure `MEM0_LLM_DEPLOYMENT` is a **chat completion model** (e.g., `gpt-5`), not an embedding model
-- Verify `AZURE_OPENAI_API_KEY` has access to the deployment
-- Check `MEM0_LLM_API_VERSION` matches your Azure OpenAI setup
-
 ## API Endpoints
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/health` | Health check (DB, vault count, index status, mem0 status) |
+| `GET` | `/api/health` | Health check (DB, vault count, index status, provider status) |
+| `GET` | `/api/providers` | List AI provider configurations |
+| `PUT` | `/api/providers/{slot}` | Create or update an AI provider (slot: `embedding` or `ai`) |
+| `DELETE` | `/api/providers/{slot}` | Remove AI provider configuration |
+| `GET` | `/api/providers/{slot}/models` | List available models from the configured provider |
+| `POST` | `/api/providers/{slot}/test` | Test provider connectivity |
 | `GET` | `/api/vaults` | List all vaults |
 | `POST` | `/api/vaults` | Register a new vault |
 | `GET` | `/api/vaults/{id}` | Get vault details |

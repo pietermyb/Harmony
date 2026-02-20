@@ -6,8 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 COMPOSE_CMD="docker compose"
-if command -v podman-compose &>/dev/null && ! command -v docker &>/dev/null; then
-  COMPOSE_CMD="podman-compose"
+if command -v podman &>/dev/null && ! command -v docker &>/dev/null; then
+  COMPOSE_CMD="podman compose"
 fi
 
 echo "==> Stopping services..."

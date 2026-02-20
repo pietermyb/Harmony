@@ -6,15 +6,16 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.docling.processor import DoclingProcessor
-from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder
 from app.adapters.git.client import GitClient
 from app.adapters.memory import get_mem0_client
 from app.adapters.memory.mem0_adapter import Mem0MemoryAdapter
 from app.adapters.memory.noop_adapter import NoOpMemoryAdapter
+from app.adapters.persistence.ai_provider_repo import AIProviderRepository
 from app.adapters.persistence.database import get_session
 from app.adapters.persistence.document_repo import DocumentRepositoryPG
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
 from app.adapters.persistence.vault_repo import VaultRepositoryPG
+from app.application.ai_provider_service import AIProviderService
 from app.application.classification_service import ClassificationService
 from app.application.document_service import DocumentService
 from app.application.file_discovery import FileDiscovery
@@ -24,15 +25,6 @@ from app.application.memory_service import MemoryService
 from app.application.search_service import SearchService
 from app.application.vault_service import VaultService
 from app.config import settings
-
-
-def get_embedder() -> AzureOpenAIEmbedder:
-    return AzureOpenAIEmbedder(
-        endpoint=settings.AZURE_OPENAI_ENDPOINT,
-        api_key=settings.AZURE_OPENAI_API_KEY,
-        api_version=settings.AZURE_OPENAI_API_VERSION,
-        deployment=settings.EMBEDDING_DEPLOYMENT,
-    )
 
 
 def get_git_client() -> GitClient:
@@ -65,6 +57,18 @@ def get_job_repo(
     return IndexingJobRepositoryPG(session)
 
 
+def get_ai_provider_repo(
+    session: AsyncSession = Depends(get_session),
+) -> AIProviderRepository:
+    return AIProviderRepository(session)
+
+
+def get_ai_provider_service(
+    repo: AIProviderRepository = Depends(get_ai_provider_repo),
+) -> AIProviderService:
+    return AIProviderService(repo=repo)
+
+
 def get_vault_service(
     vault_repo: VaultRepositoryPG = Depends(get_vault_repo),
     document_repo: DocumentRepositoryPG = Depends(get_document_repo),
@@ -72,11 +76,12 @@ def get_vault_service(
     return VaultService(vault_repo=vault_repo, document_repo=document_repo)
 
 
-def get_search_service(
+async def get_search_service(
     document_repo: DocumentRepositoryPG = Depends(get_document_repo),
-    embedder: AzureOpenAIEmbedder = Depends(get_embedder),
     vault_repo: VaultRepositoryPG = Depends(get_vault_repo),
+    ai_service: AIProviderService = Depends(get_ai_provider_service),
 ) -> SearchService:
+    embedder = await ai_service.get_embedding_provider()
     return SearchService(
         document_repo=document_repo, embedder=embedder, vault_repo=vault_repo
     )
@@ -88,23 +93,22 @@ def get_document_service(
     return DocumentService(document_repo=document_repo)
 
 
-def get_knowledge_service(
+async def get_knowledge_service(
     document_repo: DocumentRepositoryPG = Depends(get_document_repo),
-    embedder: AzureOpenAIEmbedder = Depends(get_embedder),
     vault_repo: VaultRepositoryPG = Depends(get_vault_repo),
+    ai_service: AIProviderService = Depends(get_ai_provider_service),
 ) -> KnowledgeService:
+    embedder = await ai_service.get_embedding_provider()
     return KnowledgeService(
         document_repo=document_repo, embedder=embedder, vault_repo=vault_repo
     )
 
 
-def get_classification_service() -> ClassificationService:
-    return ClassificationService(
-        endpoint=settings.AZURE_OPENAI_ENDPOINT,
-        api_key=settings.AZURE_OPENAI_API_KEY,
-        api_version=settings.CLASSIFICATION_API_VERSION,
-        deployment=settings.CLASSIFICATION_DEPLOYMENT,
-    )
+async def get_classification_service(
+    ai_service: AIProviderService = Depends(get_ai_provider_service),
+) -> ClassificationService:
+    ai_provider = await ai_service.get_ai_provider()
+    return ClassificationService(ai_provider=ai_provider)
 
 
 def get_memory_service() -> MemoryService:
@@ -116,16 +120,18 @@ def get_memory_service() -> MemoryService:
     return MemoryService(adapter)
 
 
-def get_indexing_service(
+async def get_indexing_service(
     git: GitClient = Depends(get_git_client),
     processor: DoclingProcessor = Depends(get_processor),
-    embedder: AzureOpenAIEmbedder = Depends(get_embedder),
     document_repo: DocumentRepositoryPG = Depends(get_document_repo),
     vault_repo: VaultRepositoryPG = Depends(get_vault_repo),
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
     file_discovery: FileDiscovery = Depends(get_file_discovery),
-    classification_service: ClassificationService = Depends(get_classification_service),
+    ai_service: AIProviderService = Depends(get_ai_provider_service),
 ) -> IndexingService:
+    embedder = await ai_service.get_embedding_provider()
+    ai_provider = await ai_service.get_ai_provider()
+    classification_service = ClassificationService(ai_provider=ai_provider)
     return IndexingService(
         git=git,
         processor=processor,

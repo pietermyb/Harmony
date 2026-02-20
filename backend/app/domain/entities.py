@@ -43,6 +43,31 @@ class IndexingStatus(str, enum.Enum):
     PAUSED = "paused"
 
 
+class ProviderSlot(str, enum.Enum):
+    EMBEDDING = "embedding"
+    AI = "ai"
+
+
+class ProviderType(str, enum.Enum):
+    OPENAI = "openai"
+    OPENROUTER = "openrouter"
+    OLLAMA = "ollama"
+
+
+@dataclass
+class AIProviderConfig:
+    slot: ProviderSlot
+    provider_type: ProviderType
+    api_base: str
+    api_key: str | None = None
+    model: str = ""
+    embedding_dim: int | None = None
+    enabled: bool = True
+    id: UUID = field(default_factory=uuid4)
+    created_at: datetime = field(default_factory=_utcnow)
+    updated_at: datetime = field(default_factory=_utcnow)
+
+
 @dataclass
 class Vault:
     name: str

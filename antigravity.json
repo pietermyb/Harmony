@@ -1,0 +1,18 @@
+{
+  "name": "Harmony Knowledge Vault",
+  "description": "Multi-vault RAG knowledge platform with semantic search, document management, and AI memory",
+  "icon": "https://raw.githubusercontent.com/backbase/Harmony/main/frontend/public/favicon.svg",
+  "servers": {
+    "harmony-knowledge-vault": {
+      "command": "",
+      "transportType": "sse",
+      "url": "{HARMONY_URL}/sse"
+    }
+  },
+  "variables": {
+    "HARMONY_URL": {
+      "description": "Base URL of your Harmony backend (e.g. http://localhost:8001)",
+      "default": "http://localhost:8001"
+    }
+  }
+}

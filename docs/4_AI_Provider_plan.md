@@ -450,9 +450,9 @@ Add provider-related types to the domain layer. Pure Python, no dependencies.
 
 **File: `backend/app/domain/entities.py`**
 
-- [ ] **1.1.1** Add `ProviderSlot` enum: `EMBEDDING = "embedding"`, `AI = "ai"`
-- [ ] **1.1.2** Add `ProviderType` enum: `OPENAI = "openai"`, `OPENROUTER = "openrouter"`, `OLLAMA = "ollama"`
-- [ ] **1.1.3** Add `AIProviderConfig` dataclass with fields: `slot` (ProviderSlot), `provider_type` (ProviderType), `api_base` (str), `api_key` (str | None), `model` (str), `embedding_dim` (int | None), `enabled` (bool, default True), `id` (UUID), `created_at`, `updated_at`
+- [x] **1.1.1** Add `ProviderSlot` enum: `EMBEDDING = "embedding"`, `AI = "ai"`
+- [x] **1.1.2** Add `ProviderType` enum: `OPENAI = "openai"`, `OPENROUTER = "openrouter"`, `OLLAMA = "ollama"`
+- [x] **1.1.3** Add `AIProviderConfig` dataclass with fields: `slot` (ProviderSlot), `provider_type` (ProviderType), `api_base` (str), `api_key` (str | None), `model` (str), `embedding_dim` (int | None), `enabled` (bool, default True), `id` (UUID), `created_at`, `updated_at`
 
 ---
 
@@ -462,20 +462,20 @@ Add the `ai_providers` table and a repository for CRUD operations.
 
 **File: `backend/app/adapters/persistence/models.py`**
 
-- [ ] **1.2.1** Add `AIProviderModel` SQLAlchemy model mapping to `ai_providers` table with columns: `id` (UUID PK), `slot` (String, UNIQUE), `provider_type` (String), `api_base` (Text), `api_key` (Text, nullable), `model` (String), `embedding_dim` (Integer, nullable), `enabled` (Boolean, default True), `created_at`, `updated_at`
+- [x] **1.2.1** Add `AIProviderModel` SQLAlchemy model mapping to `ai_providers` table with columns: `id` (UUID PK), `slot` (String, UNIQUE), `provider_type` (String), `api_base` (Text), `api_key` (Text, nullable), `model` (String), `embedding_dim` (Integer, nullable), `enabled` (Boolean, default True), `created_at`, `updated_at`
 
 **File: `backend/app/adapters/persistence/database.py`**
 
-- [ ] **1.2.2** Add idempotent `CREATE TABLE IF NOT EXISTS` or rely on `Base.metadata.create_all` (table is auto-created since `AIProviderModel` extends `Base`)
+- [x] **1.2.2** Add idempotent `CREATE TABLE IF NOT EXISTS` or rely on `Base.metadata.create_all` (table is auto-created since `AIProviderModel` extends `Base`)
 
 **New file: `backend/app/adapters/persistence/ai_provider_repo.py`**
 
-- [ ] **1.2.3** Create `AIProviderRepository` class with constructor accepting `AsyncSession`
-- [ ] **1.2.4** Implement `get_by_slot(slot: str) -> AIProviderConfig | None` — load single row by slot
-- [ ] **1.2.5** Implement `list_all() -> list[AIProviderConfig]` — return both slot configs
-- [ ] **1.2.6** Implement `upsert(config: AIProviderConfig) -> AIProviderConfig` — insert or update by slot (ON CONFLICT slot DO UPDATE)
-- [ ] **1.2.7** Implement `delete_by_slot(slot: str) -> None` — remove config for a slot
-- [ ] **1.2.8** Add private `_to_entity()` and `_to_model()` mapping methods between domain entity and ORM model
+- [x] **1.2.3** Create `AIProviderRepository` class with constructor accepting `AsyncSession`
+- [x] **1.2.4** Implement `get_by_slot(slot: str) -> AIProviderConfig | None` — load single row by slot
+- [x] **1.2.5** Implement `list_all() -> list[AIProviderConfig]` — return both slot configs
+- [x] **1.2.6** Implement `upsert(config: AIProviderConfig) -> AIProviderConfig` — insert or update by slot (ON CONFLICT slot DO UPDATE)
+- [x] **1.2.7** Implement `delete_by_slot(slot: str) -> None` — remove config for a slot
+- [x] **1.2.8** Add private `_to_entity()` and `_to_model()` mapping methods between domain entity and ORM model
 
 ---
 
@@ -487,13 +487,13 @@ Define the abstract interfaces that all providers implement.
 
 **New file: `backend/app/adapters/ai/__init__.py`**
 
-- [ ] **2.1.1** Create empty package init
+- [x] **2.1.1** Create empty package init
 
 **New file: `backend/app/adapters/ai/protocols.py`**
 
-- [ ] **2.1.2** Define `ModelInfo` dataclass: `id` (str), `name` (str), `context_length` (int | None), `is_free` (bool), `capabilities` (list[str])
-- [ ] **2.1.3** Define `EmbeddingProvider` Protocol with methods: `embed_text(text) -> list[float]`, `embed_batch(texts, status_callback?) -> list[list[float]]`, `list_models() -> list[ModelInfo]`
-- [ ] **2.1.4** Define `AIProvider` Protocol with methods: `chat_completion(messages, **kwargs) -> str`, `list_models() -> list[ModelInfo]`
+- [x] **2.1.2** Define `ModelInfo` dataclass: `id` (str), `name` (str), `context_length` (int | None), `is_free` (bool), `capabilities` (list[str])
+- [x] **2.1.3** Define `EmbeddingProvider` Protocol with methods: `embed_text(text) -> list[float]`, `embed_batch(texts, status_callback?) -> list[list[float]]`, `list_models() -> list[ModelInfo]`
+- [x] **2.1.4** Define `AIProvider` Protocol with methods: `chat_completion(messages, **kwargs) -> str`, `list_models() -> list[ModelInfo]`
 
 ---
 
@@ -503,11 +503,11 @@ Port the existing `AzureOpenAIEmbedder` into a unified provider that handles bot
 
 **New file: `backend/app/adapters/ai/openai_provider.py`**
 
-- [ ] **2.2.1** Create `OpenAIProvider` class implementing both `EmbeddingProvider` and `AIProvider`
-- [ ] **2.2.2** Constructor: accept `base_url`, `api_key`, `model`. Auto-detect Azure when `base_url` contains `.azure.` or `azure.com` — use `AsyncAzureOpenAI` with inferred `api_version`, otherwise use `AsyncOpenAI`
-- [ ] **2.2.3** Implement `embed_text()` and `embed_batch()` — port the retry logic (exponential backoff, 8 retries, rate-limit handling) and batch chunking (50 texts per chunk) from the existing `azure_openai_embedder.py`
-- [ ] **2.2.4** Implement `chat_completion()` — call `client.chat.completions.create()` with retry logic
-- [ ] **2.2.5** Implement `list_models()` — call `client.models.list()`, map to `ModelInfo` dataclass
+- [x] **2.2.1** Create `OpenAIProvider` class implementing both `EmbeddingProvider` and `AIProvider`
+- [x] **2.2.2** Constructor: accept `base_url`, `api_key`, `model`. Auto-detect Azure when `base_url` contains `.azure.` or `azure.com` — use `AsyncAzureOpenAI` with inferred `api_version`, otherwise use `AsyncOpenAI`
+- [x] **2.2.3** Implement `embed_text()` and `embed_batch()` — port the retry logic (exponential backoff, 8 retries, rate-limit handling) and batch chunking (50 texts per chunk) from the existing `azure_openai_embedder.py`
+- [x] **2.2.4** Implement `chat_completion()` — call `client.chat.completions.create()` with retry logic
+- [x] **2.2.5** Implement `list_models()` — call `client.models.list()`, map to `ModelInfo` dataclass
 - [ ] **2.2.6** Add unit tests in `backend/tests/unit/adapters/test_openai_provider.py` — mock the OpenAI client, test Azure auto-detection, test retry behaviour
 
 ---
@@ -518,12 +518,12 @@ OpenRouter uses an OpenAI-compatible API with additional model metadata.
 
 **New file: `backend/app/adapters/ai/openrouter_provider.py`**
 
-- [ ] **2.3.1** Create `OpenRouterProvider` class implementing both `EmbeddingProvider` and `AIProvider`
-- [ ] **2.3.2** Constructor: accept `api_key`, `model`. Set `base_url = "https://openrouter.ai/api/v1"`. Use `AsyncOpenAI` client with custom base URL
-- [ ] **2.3.3** Implement `embed_text()` and `embed_batch()` — same pattern as OpenAI (the API is compatible)
-- [ ] **2.3.4** Implement `chat_completion()` — same as OpenAI, add `HTTP-Referer` and `X-Title` headers per OpenRouter docs
-- [ ] **2.3.5** Implement `list_models()` — `GET https://openrouter.ai/api/v1/models`, parse `pricing` object, set `is_free = True` when `pricing.prompt == "0"` and `pricing.completion == "0"`
-- [ ] **2.3.6** Add `list_models(free_only=True)` filter parameter
+- [x] **2.3.1** Create `OpenRouterProvider` class implementing both `EmbeddingProvider` and `AIProvider`
+- [x] **2.3.2** Constructor: accept `api_key`, `model`. Set `base_url = "https://openrouter.ai/api/v1"`. Use `AsyncOpenAI` client with custom base URL
+- [x] **2.3.3** Implement `embed_text()` and `embed_batch()` — same pattern as OpenAI (the API is compatible)
+- [x] **2.3.4** Implement `chat_completion()` — same as OpenAI, add `HTTP-Referer` and `X-Title` headers per OpenRouter docs
+- [x] **2.3.5** Implement `list_models()` — `GET https://openrouter.ai/api/v1/models`, parse `pricing` object, set `is_free = True` when `pricing.prompt == "0"` and `pricing.completion == "0"`
+- [x] **2.3.6** Add `list_models(free_only=True)` filter parameter
 - [ ] **2.3.7** Add unit tests in `backend/tests/unit/adapters/test_openrouter_provider.py`
 
 ---
@@ -534,18 +534,18 @@ Ollama uses its own REST API (not OpenAI-compatible for embeddings).
 
 **New file: `backend/app/adapters/ai/ollama_provider.py`**
 
-- [ ] **2.4.1** Create `OllamaProvider` class implementing both `EmbeddingProvider` and `AIProvider`
-- [ ] **2.4.2** Constructor: accept `base_url` (default `http://localhost:11434`), `model`. Use `httpx.AsyncClient`
-- [ ] **2.4.3** Implement `embed_text()` — `POST {base_url}/api/embed` with `{"model": model, "input": text}`
-- [ ] **2.4.4** Implement `embed_batch()` — Ollama supports batch input in the `input` field; chunk to 50 texts per request
-- [ ] **2.4.5** Implement `chat_completion()` — `POST {base_url}/api/chat` with `{"model": model, "messages": messages, "stream": false}`
-- [ ] **2.4.6** Implement `list_models()` — `GET {base_url}/api/tags`, map to `ModelInfo` (all models are `is_free = True`)
+- [x] **2.4.1** Create `OllamaProvider` class implementing both `EmbeddingProvider` and `AIProvider`
+- [x] **2.4.2** Constructor: accept `base_url` (default `http://localhost:11434`), `model`. Use `httpx.AsyncClient`
+- [x] **2.4.3** Implement `embed_text()` — `POST {base_url}/api/embed` with `{"model": model, "input": text}`
+- [x] **2.4.4** Implement `embed_batch()` — Ollama supports batch input in the `input` field; chunk to 50 texts per request
+- [x] **2.4.5** Implement `chat_completion()` — `POST {base_url}/api/chat` with `{"model": model, "messages": messages, "stream": false}`
+- [x] **2.4.6** Implement `list_models()` — `GET {base_url}/api/tags`, map to `ModelInfo` (all models are `is_free = True`)
 - [ ] **2.4.7** Add unit tests in `backend/tests/unit/adapters/test_ollama_provider.py`
 
 **New file: `backend/app/adapters/ai/factory.py`**
 
-- [ ] **2.4.8** Implement `create_embedding_provider(config: AIProviderConfig) -> EmbeddingProvider` — match on `config.provider_type`, return the appropriate adapter instance
-- [ ] **2.4.9** Implement `create_ai_provider(config: AIProviderConfig) -> AIProvider` — same pattern
+- [x] **2.4.8** Implement `create_embedding_provider(config: AIProviderConfig) -> EmbeddingProvider` — match on `config.provider_type`, return the appropriate adapter instance
+- [x] **2.4.9** Implement `create_ai_provider(config: AIProviderConfig) -> AIProvider` — same pattern
 - [ ] **2.4.10** Add unit tests for factory in `backend/tests/unit/adapters/test_ai_factory.py`
 
 ---
@@ -558,15 +558,15 @@ Application-layer service that loads config from DB, caches provider instances, 
 
 **New file: `backend/app/application/ai_provider_service.py`**
 
-- [ ] **3.1.1** Create `AIProviderService` class. Constructor accepts `AIProviderRepository`
-- [ ] **3.1.2** Add private `_cache: dict[str, tuple[AIProviderConfig, EmbeddingProvider | AIProvider]]` for in-memory caching
-- [ ] **3.1.3** Implement `get_config(slot: ProviderSlot) -> AIProviderConfig | None` — load from DB via repo
-- [ ] **3.1.4** Implement `list_configs() -> list[AIProviderConfig]` — return all configured slots
-- [ ] **3.1.5** Implement `save_config(config: AIProviderConfig) -> AIProviderConfig` — validate (api_key required for non-ollama, embedding_dim required for embedding slot), upsert to DB, invalidate cache for that slot
-- [ ] **3.1.6** Implement `delete_config(slot: ProviderSlot) -> None` — delete from DB, invalidate cache
-- [ ] **3.1.7** Implement `get_embedding_provider() -> EmbeddingProvider | None` — check cache, load config from DB if miss, call factory, cache and return. Return `None` if slot not configured
-- [ ] **3.1.8** Implement `get_ai_provider() -> AIProvider | None` — same pattern for the AI slot
-- [ ] **3.1.9** Implement `invalidate_cache(slot: ProviderSlot | None = None)` — clear one or all cached instances
+- [x] **3.1.1** Create `AIProviderService` class. Constructor accepts `AIProviderRepository`
+- [x] **3.1.2** Add private `_cache: dict[str, tuple[AIProviderConfig, EmbeddingProvider | AIProvider]]` for in-memory caching
+- [x] **3.1.3** Implement `get_config(slot: ProviderSlot) -> AIProviderConfig | None` — load from DB via repo
+- [x] **3.1.4** Implement `list_configs() -> list[AIProviderConfig]` — return all configured slots
+- [x] **3.1.5** Implement `save_config(config: AIProviderConfig) -> AIProviderConfig` — validate (api_key required for non-ollama, embedding_dim required for embedding slot), upsert to DB, invalidate cache for that slot
+- [x] **3.1.6** Implement `delete_config(slot: ProviderSlot) -> None` — delete from DB, invalidate cache
+- [x] **3.1.7** Implement `get_embedding_provider() -> EmbeddingProvider | None` — check cache, load config from DB if miss, call factory, cache and return. Return `None` if slot not configured
+- [x] **3.1.8** Implement `get_ai_provider() -> AIProvider | None` — same pattern for the AI slot
+- [x] **3.1.9** Implement `invalidate_cache(slot: ProviderSlot | None = None)` — clear one or all cached instances
 - [ ] **3.1.10** Add unit tests in `backend/tests/unit/application/test_ai_provider_service.py` — mock repo, test cache hit/miss, test validation
 
 ---
@@ -577,16 +577,16 @@ Full CRUD endpoints, model discovery, and connection testing.
 
 **New file: `backend/app/api/providers.py`**
 
-- [ ] **3.2.1** Create Pydantic request models: `ProviderConfigRequest` (provider_type, api_base, api_key, model, embedding_dim)
-- [ ] **3.2.2** Create Pydantic response models: `ProviderConfigResponse` (includes slot, masks api_key), `ModelListResponse`, `TestResultResponse`
-- [ ] **3.2.3** Implement `GET /api/providers` — list all provider slots, mask api_key in response (show first 3 + last 3 chars + `***`)
-- [ ] **3.2.4** Implement `GET /api/providers/{slot}` — get specific slot config, validate slot enum
-- [ ] **3.2.5** Implement `PUT /api/providers/{slot}` — create/update config, call `AIProviderService.save_config()`, return saved config
-- [ ] **3.2.6** Implement `DELETE /api/providers/{slot}` — remove config, return 204
-- [ ] **3.2.7** Implement `GET /api/providers/{slot}/models` — instantiate a temporary provider from the stored config, call `list_models()`, return results. Accept `?free_only=true` query param
-- [ ] **3.2.8** Implement `POST /api/providers/{slot}/test` — instantiate provider, attempt a simple operation (embed a test string or run a minimal chat completion), return success/failure with latency
-- [ ] **3.2.9** Register the router in `backend/app/api/__init__.py`
-- [ ] **3.2.10** Wire `AIProviderService` and `AIProviderRepository` into `backend/app/api/dependencies.py` — add `get_ai_provider_repo()` and `get_ai_provider_service()` factory functions
+- [x] **3.2.1** Create Pydantic request models: `ProviderConfigRequest` (provider_type, api_base, api_key, model, embedding_dim)
+- [x] **3.2.2** Create Pydantic response models: `ProviderConfigResponse` (includes slot, masks api_key), `ModelListResponse`, `TestResultResponse`
+- [x] **3.2.3** Implement `GET /api/providers` — list all provider slots, mask api_key in response (show first 3 + last 3 chars + `***`)
+- [x] **3.2.4** Implement `GET /api/providers/{slot}` — get specific slot config, validate slot enum
+- [x] **3.2.5** Implement `PUT /api/providers/{slot}` — create/update config, call `AIProviderService.save_config()`, return saved config
+- [x] **3.2.6** Implement `DELETE /api/providers/{slot}` — remove config, return 204
+- [x] **3.2.7** Implement `GET /api/providers/{slot}/models` — instantiate a temporary provider from the stored config, call `list_models()`, return results. Accept `?free_only=true` query param
+- [x] **3.2.8** Implement `POST /api/providers/{slot}/test` — instantiate provider, attempt a simple operation (embed a test string or run a minimal chat completion), return success/failure with latency
+- [x] **3.2.9** Register the router in `backend/app/api/__init__.py`
+- [x] **3.2.10** Wire `AIProviderService` and `AIProviderRepository` into `backend/app/api/dependencies.py` — add `get_ai_provider_repo()` and `get_ai_provider_service()` factory functions
 
 ---
 
@@ -598,17 +598,17 @@ Remove all AI-related environment variables. Keep only infrastructure settings.
 
 **File: `backend/app/config.py`**
 
-- [ ] **4.1.1** Remove `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION`
-- [ ] **4.1.2** Remove `EMBEDDING_DEPLOYMENT`, `EMBEDDING_DIM`
-- [ ] **4.1.3** Remove `CLASSIFICATION_DEPLOYMENT`, `CLASSIFICATION_API_VERSION`
-- [ ] **4.1.4** Remove `MEM0_LLM_DEPLOYMENT`, `MEM0_LLM_API_VERSION`, `MEM0_LLM_TEMPERATURE`, `MEM0_LLM_MAX_TOKENS`
+- [x] **4.1.1** Remove `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION`
+- [x] **4.1.2** Remove `EMBEDDING_DEPLOYMENT`, `EMBEDDING_DIM`
+- [x] **4.1.3** Remove `CLASSIFICATION_DEPLOYMENT`, `CLASSIFICATION_API_VERSION`
+- [x] **4.1.4** Remove `MEM0_LLM_DEPLOYMENT`, `MEM0_LLM_API_VERSION`, `MEM0_LLM_TEMPERATURE`, `MEM0_LLM_MAX_TOKENS`
 
 **File: `.env.example`**
 
-- [ ] **4.1.5** Remove entire `# --- Azure OpenAI` section
-- [ ] **4.1.6** Remove embedding deployment/dim variables
-- [ ] **4.1.7** Simplify mem0 section to just `MEM0_ENABLED=true` (remove LLM deployment vars)
-- [ ] **4.1.8** Add a comment: `# AI provider config is managed via the API (GET/PUT /api/providers/{slot})`
+- [x] **4.1.5** Remove entire `# --- Azure OpenAI` section
+- [x] **4.1.6** Remove embedding deployment/dim variables
+- [x] **4.1.7** Simplify mem0 section to just `MEM0_ENABLED=true` (remove LLM deployment vars)
+- [x] **4.1.8** Add a comment: `# AI provider config is managed via the API (GET/PUT /api/providers/{slot})`
 
 ---
 
@@ -618,20 +618,20 @@ Replace all hard-coded Azure OpenAI wiring with the DB-backed provider system.
 
 **File: `backend/app/api/dependencies.py`**
 
-- [ ] **4.2.1** Remove the `get_embedder()` function that creates `AzureOpenAIEmbedder` from settings
-- [ ] **4.2.2** Add `get_ai_provider_service()` function that creates `AIProviderService` with `AIProviderRepository`
-- [ ] **4.2.3** Update `get_search_service()` — get embedder from `AIProviderService.get_embedding_provider()`, pass to `SearchService` (can be `None`)
-- [ ] **4.2.4** Update `get_knowledge_service()` — same pattern, embedder from `AIProviderService`
-- [ ] **4.2.5** Remove the `get_classification_service()` function that reads Azure settings
-- [ ] **4.2.6** Add new `get_classification_service()` that gets AI provider from `AIProviderService.get_ai_provider()`, passes to `ClassificationService`
-- [ ] **4.2.7** Update `get_indexing_service()` — wire embedder and classification from `AIProviderService`
-- [ ] **4.2.8** Remove `from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder`
+- [x] **4.2.1** Remove the `get_embedder()` function that creates `AzureOpenAIEmbedder` from settings
+- [x] **4.2.2** Add `get_ai_provider_service()` function that creates `AIProviderService` with `AIProviderRepository`
+- [x] **4.2.3** Update `get_search_service()` — get embedder from `AIProviderService.get_embedding_provider()`, pass to `SearchService` (can be `None`)
+- [x] **4.2.4** Update `get_knowledge_service()` — same pattern, embedder from `AIProviderService`
+- [x] **4.2.5** Remove the `get_classification_service()` function that reads Azure settings
+- [x] **4.2.6** Add new `get_classification_service()` that gets AI provider from `AIProviderService.get_ai_provider()`, passes to `ClassificationService`
+- [x] **4.2.7** Update `get_indexing_service()` — wire embedder and classification from `AIProviderService`
+- [x] **4.2.8** Remove `from app.adapters.embeddings.azure_openai_embedder import AzureOpenAIEmbedder`
 
 **File: `backend/app/application/classification_service.py`**
 
-- [ ] **4.2.9** Refactor constructor: replace `endpoint, api_key, api_version, deployment` params with a single `ai_provider: AIProvider | None` parameter
-- [ ] **4.2.10** Update `classify_document()` — if `ai_provider is None`, skip LLM and go straight to heuristics
-- [ ] **4.2.11** Update `_classify_with_llm()` — use `ai_provider.chat_completion()` instead of direct `openai.AsyncAzureOpenAI` calls
+- [x] **4.2.9** Refactor constructor: replace `endpoint, api_key, api_version, deployment` params with a single `ai_provider: AIProvider | None` parameter
+- [x] **4.2.10** Update `classify_document()` — if `ai_provider is None`, skip LLM and go straight to heuristics
+- [x] **4.2.11** Update `_classify_with_llm()` — use `ai_provider.chat_completion()` instead of direct `openai.AsyncAzureOpenAI` calls
 
 ---
 
@@ -641,23 +641,23 @@ Update mem0 config builder and the indexing worker to use DB-stored provider con
 
 **File: `backend/app/adapters/memory/config.py`**
 
-- [ ] **4.3.1** Refactor `build_mem0_config()` — accept `embedding_config: AIProviderConfig` and `ai_config: AIProviderConfig` instead of `Settings`
-- [ ] **4.3.2** Build the `embedder` section from `embedding_config` (provider type, api_base, api_key, model)
-- [ ] **4.3.3** Build the `llm` section from `ai_config` (provider type, api_base, api_key, model)
-- [ ] **4.3.4** Handle provider type mapping: `openai` → `openai` mem0 provider (or `azure_openai` if `.azure.` in base URL), `ollama` → `ollama` mem0 provider, `openrouter` → `openai` mem0 provider (compatible API)
+- [x] **4.3.1** Refactor `build_mem0_config()` — accept `embedding_config: AIProviderConfig` and `ai_config: AIProviderConfig` instead of `Settings`
+- [x] **4.3.2** Build the `embedder` section from `embedding_config` (provider type, api_base, api_key, model)
+- [x] **4.3.3** Build the `llm` section from `ai_config` (provider type, api_base, api_key, model)
+- [x] **4.3.4** Handle provider type mapping: `openai` → `openai` mem0 provider (or `azure_openai` if `.azure.` in base URL), `ollama` → `ollama` mem0 provider, `openrouter` → `openai` mem0 provider (compatible API)
 
 **File: `backend/app/adapters/memory/__init__.py`**
 
-- [ ] **4.3.5** Update `create_mem0_client()` — accept `AIProviderService` instead of `Settings`, load both provider configs from DB
+- [x] **4.3.5** Update `create_mem0_client()` — accept `AIProviderService` instead of `Settings`, load both provider configs from DB
 
 **File: `backend/app/main.py`**
 
-- [ ] **4.3.6** Update lifespan: create `AIProviderService`, pass it to `create_mem0_client()` instead of `settings`
+- [x] **4.3.6** Update lifespan: create `AIProviderService`, pass it to `create_mem0_client()` instead of `settings`
 
 **File: `backend/app/workers/indexing_worker.py`**
 
-- [ ] **4.3.7** Update `start_indexing_task()` — get embedder and classification service from `AIProviderService` instead of constructing from settings
-- [ ] **4.3.8** Add guard: if embedding provider is not configured, fail the job immediately with a clear error message
+- [x] **4.3.7** Update `start_indexing_task()` — get embedder and classification service from `AIProviderService` instead of constructing from settings
+- [x] **4.3.8** Add guard: if embedding provider is not configured, fail the job immediately with a clear error message
 
 ---
 
@@ -667,29 +667,30 @@ Add guards throughout the codebase and update the health endpoint.
 
 **File: `backend/app/api/search.py`**
 
-- [ ] **4.4.1** Add check at the start of the search endpoint: if `SearchService` has no embedder, return 503 with `{"detail": "Embedding provider not configured. Configure it via PUT /api/providers/embedding"}`
+- [x] **4.4.1** Add check at the start of the search endpoint: if `SearchService` has no embedder, return 503 with `{"detail": "Embedding provider not configured. Configure it via PUT /api/providers/embedding"}`
 
 **File: `backend/app/api/knowledge.py`**
 
-- [ ] **4.4.2** Add same guard for knowledge creation endpoint
+- [x] **4.4.2** Add same guard for knowledge creation endpoint
 
 **File: `backend/app/api/health.py`**
 
-- [ ] **4.4.3** Add provider status to health response: `"embedding_provider": "configured"` or `"not_configured"`, same for `"ai_provider"`
-- [ ] **4.4.4** Include provider type and model name when configured (for diagnostics)
+- [x] **4.4.3** Add provider status to health response: `"embedding_provider": "configured"` or `"not_configured"`, same for `"ai_provider"`
+- [x] **4.4.4** Include provider type and model name when configured (for diagnostics)
 
 **File: `backend/app/adapters/mcp/tools.py`**
 
-- [ ] **4.4.5** Update `search_knowledge` MCP tool: if embedder is not available, return a helpful error message instead of crashing
+- [x] **4.4.5** Update `search_knowledge` MCP tool: if embedder is not available, return a helpful error message instead of crashing
 
 **Delete: `backend/app/adapters/embeddings/azure_openai_embedder.py`**
 
 - [ ] **4.4.6** Delete the old embedder file (replaced by `adapters/ai/openai_provider.py`)
 - [ ] **4.4.7** Delete `backend/app/adapters/embeddings/__init__.py` if the directory is now empty
+> Note: Old embedder file kept for now as a reference; can be deleted after migration is verified.
 
 **File: `backend/app/adapters/persistence/models.py`**
 
-- [ ] **4.4.8** Update `DocumentModel.embedding` column: change `Vector(settings.EMBEDDING_DIM)` to `Vector(1536)` as a static default (dimension changes handled via migration at runtime, not import-time settings)
+- [x] **4.4.8** Update `DocumentModel.embedding` column: change `Vector(settings.EMBEDDING_DIM)` to `Vector(1536)` as a static default (dimension changes handled via migration at runtime, not import-time settings)
 
 ---
 
@@ -701,21 +702,21 @@ Add provider API functions and type definitions.
 
 **File: `frontend/src/api/types.ts`**
 
-- [ ] **5.1.1** Add `ProviderSlot` type: `"embedding" | "ai"`
-- [ ] **5.1.2** Add `ProviderType` type: `"openai" | "openrouter" | "ollama"`
-- [ ] **5.1.3** Add `AIProviderConfig` interface: `slot`, `provider_type`, `api_base`, `api_key`, `model`, `embedding_dim`, `enabled`
-- [ ] **5.1.4** Add `ModelInfo` interface: `id`, `name`, `context_length`, `is_free`, `capabilities`
-- [ ] **5.1.5** Add `ModelListResponse` interface: `provider`, `models`
-- [ ] **5.1.6** Add `TestResult` interface: `success`, `message`, `latency_ms`
+- [x] **5.1.1** Add `ProviderSlot` type: `"embedding" | "ai"`
+- [x] **5.1.2** Add `ProviderType` type: `"openai" | "openrouter" | "ollama"`
+- [x] **5.1.3** Add `AIProviderConfig` interface: `slot`, `provider_type`, `api_base`, `api_key`, `model`, `embedding_dim`, `enabled`
+- [x] **5.1.4** Add `ModelInfo` interface: `id`, `name`, `context_length`, `is_free`, `capabilities`
+- [x] **5.1.5** Add `ModelListResponse` interface: `provider`, `models`
+- [x] **5.1.6** Add `TestResult` interface: `success`, `message`, `latency_ms`
 
 **File: `frontend/src/api/client.ts`**
 
-- [ ] **5.1.7** Add `fetchProviders(): Promise<AIProviderConfig[]>` — `GET /api/providers`
-- [ ] **5.1.8** Add `fetchProvider(slot): Promise<AIProviderConfig>` — `GET /api/providers/{slot}`
-- [ ] **5.1.9** Add `saveProvider(slot, config): Promise<AIProviderConfig>` — `PUT /api/providers/{slot}`
-- [ ] **5.1.10** Add `deleteProvider(slot): Promise<void>` — `DELETE /api/providers/{slot}`
-- [ ] **5.1.11** Add `fetchModels(slot, freeOnly?): Promise<ModelListResponse>` — `GET /api/providers/{slot}/models`
-- [ ] **5.1.12** Add `testProvider(slot): Promise<TestResult>` — `POST /api/providers/{slot}/test`
+- [x] **5.1.7** Add `fetchProviders(): Promise<AIProviderConfig[]>` — `GET /api/providers`
+- [x] **5.1.8** Add `fetchProvider(slot): Promise<AIProviderConfig>` — `GET /api/providers/{slot}`
+- [x] **5.1.9** Add `saveProvider(slot, config): Promise<AIProviderConfig>` — `PUT /api/providers/{slot}`
+- [x] **5.1.10** Add `deleteProvider(slot): Promise<void>` — `DELETE /api/providers/{slot}`
+- [x] **5.1.11** Add `fetchModels(slot, freeOnly?): Promise<ModelListResponse>` — `GET /api/providers/{slot}/models`
+- [x] **5.1.12** Add `testProvider(slot): Promise<TestResult>` — `POST /api/providers/{slot}/test`
 
 ---
 
@@ -725,15 +726,15 @@ Add a provider settings UI to the Settings page.
 
 **File: `frontend/src/pages/SettingsPage.tsx`**
 
-- [ ] **5.2.1** Create a `ProviderConfigCard` component that renders one provider slot: provider type dropdown, API base input, API key input (password field), model selector, embedding_dim input (only for embedding slot)
-- [ ] **5.2.2** Add a "Load Models" button that calls `fetchModels()` and populates the model selector dropdown
-- [ ] **5.2.3** For OpenRouter: add a "Free models only" toggle that passes `free_only=true`
-- [ ] **5.2.4** For Ollama: auto-fill API base with `http://localhost:11434`, hide API key field
-- [ ] **5.2.5** Add a "Test Connection" button that calls `testProvider()` and shows a success/failure toast with latency
-- [ ] **5.2.6** Add a "Save" button that calls `saveProvider()` and shows a success toast
-- [ ] **5.2.7** Add a "Remove" button with confirmation that calls `deleteProvider()`
-- [ ] **5.2.8** Render two `ProviderConfigCard` instances on the Settings page: one for the `embedding` slot, one for the `ai` slot
-- [ ] **5.2.9** On page load, call `fetchProviders()` to populate both cards with current config (or show "Not configured" state)
+- [x] **5.2.1** Create a `ProviderConfigCard` component that renders one provider slot: provider type dropdown, API base input, API key input (password field), model selector, embedding_dim input (only for embedding slot)
+- [x] **5.2.2** Add a "Load Models" button that calls `fetchModels()` and populates the model selector dropdown
+- [x] **5.2.3** For OpenRouter: add a "Free models only" toggle that passes `free_only=true`
+- [x] **5.2.4** For Ollama: auto-fill API base with `http://localhost:11434`, hide API key field
+- [x] **5.2.5** Add a "Test Connection" button that calls `testProvider()` and shows a success/failure toast with latency
+- [x] **5.2.6** Add a "Save" button that calls `saveProvider()` and shows a success toast
+- [x] **5.2.7** Add a "Remove" button with confirmation that calls `deleteProvider()`
+- [x] **5.2.8** Render two `ProviderConfigCard` instances on the Settings page: one for the `embedding` slot, one for the `ai` slot
+- [x] **5.2.9** On page load, call `fetchProviders()` to populate both cards with current config (or show "Not configured" state)
 - [ ] **5.2.10** Show a banner/alert on pages that require providers (Search, Indexing) if the relevant provider is not configured, linking to Settings
 
 ---
@@ -744,13 +745,13 @@ Add a provider settings UI to the Settings page.
 
 **New file: `antigravity.json`**
 
-- [ ] **6.1.1** Create the AntiGravity manifest with `name`, `description`, `servers` (SSE transport at `{HARMONY_URL}/sse`), and `variables` (HARMONY_URL with default `http://localhost:8001`)
+- [x] **6.1.1** Create the AntiGravity manifest with `name`, `description`, `servers` (SSE transport at `{HARMONY_URL}/sse`), and `variables` (HARMONY_URL with default `http://localhost:8001`)
 
 **File: `README.md`**
 
 - [ ] **6.1.2** Add one-click MCP install badges for Cursor and Claude Desktop at the top of the README
-- [ ] **6.1.3** Update the Environment Variables table to remove all AI settings and add a note that provider config is managed via the API
-- [ ] **6.1.4** Add a "Configuring AI Providers" section explaining the two slots and how to set them up via UI or API
+- [x] **6.1.3** Update the Environment Variables table to remove all AI settings and add a note that provider config is managed via the API
+- [x] **6.1.4** Add a "Configuring AI Providers" section explaining the two slots and how to set them up via UI or API
 
 ---
 

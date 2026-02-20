@@ -247,6 +247,39 @@ export interface GraphStats {
   vault_names: string[];
 }
 
+// AI Provider types
+export type ProviderSlot = "embedding" | "ai";
+export type ProviderType = "openai" | "openrouter" | "ollama";
+
+export interface AIProviderConfig {
+  slot: ProviderSlot;
+  provider_type: ProviderType;
+  api_base: string;
+  api_key: string | null;
+  model: string;
+  embedding_dim: number | null;
+  enabled: boolean;
+}
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+  context_length: number | null;
+  is_free: boolean;
+  capabilities: string[];
+}
+
+export interface ModelListResponse {
+  provider: string;
+  models: ModelInfo[];
+}
+
+export interface TestResult {
+  success: boolean;
+  message: string;
+  latency_ms: number | null;
+}
+
 // Classification
 export interface ClassificationResult {
   product: string;
