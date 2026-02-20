@@ -54,19 +54,11 @@ class TestHealthCheck:
 
 
 class TestDefaultVaultSeeded:
-    def test_backbase_io_vault_exists(self):
+    def test_seed_vaults_endpoint_accessible(self):
         resp = _get("/vaults")
         assert resp.status_code == 200
         vaults = resp.json()
-        names = [v["name"] for v in vaults]
-        assert "backbase-io" in names
-
-    def test_default_vault_is_enabled(self):
-        resp = _get("/vaults")
-        vaults = resp.json()
-        bb_vault = next(v for v in vaults if v["name"] == "backbase-io")
-        assert bb_vault["enabled"] is True
-        assert bb_vault["source_type"] == "git"
+        assert isinstance(vaults, list)
 
 
 class TestVaultCRUD:

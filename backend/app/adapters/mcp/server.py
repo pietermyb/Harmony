@@ -18,7 +18,7 @@ def setup_mcp(app: FastAPI) -> FastApiMCP:
     mcp = FastApiMCP(
         app,
         name="knowledge-vault",
-        description="RnD Knowledge Vault — multi-vault knowledge platform",
+        description="Harmony Knowledge Vault — multi-vault knowledge platform",
         include_tags=["mcp"],
     )
     # Streamable HTTP transport (MCP 2025-03-26 spec) — POST /mcp

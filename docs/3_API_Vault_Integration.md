@@ -38,7 +38,7 @@ Content-Type: application/json
 
 {
   "name": "Products API",
-  "description": "Backbase Products Journeys, Features, Components and Teams",
+  "description": "Products, Journeys, Features, Components and Teams",
   "source_type": "api",
   "api_base_url": "http://localhost:8000",
   "api_spec_url": "/openapi.json",

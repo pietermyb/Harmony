@@ -1,6 +1,6 @@
-# RnD Knowledge Vault
+# Harmony Knowledge Vault
 
-A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, search, and query knowledge from multiple independent sources — starting with Backbase.io documentation and expandable to any git-hosted content.
+A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, search, and query knowledge from multiple independent sources — any git-hosted content, wikis, API specs, and more.
 
 ## What It Does
 
@@ -16,7 +16,7 @@ A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, sear
 | Layer | Technology |
 |---|---|
 | Document Processing | Docling (HybridChunker) |
-| Embeddings | Azure OpenAI via BackbaseGPT (`text-embedding-3-small`) |
+| Embeddings | Azure OpenAI (`text-embedding-3-small`) |
 | Vector Store | PostgreSQL 16 + pgVector (HNSW index) |
 | Backend | Python 3.12, FastAPI, structlog |
 | MCP Server | fastapi-mcp |
@@ -38,7 +38,7 @@ docker compose up --build      # or: podman-compose up --build
 #   MCP: http://localhost:8001/mcp
 ```
 
-The Backbase.io vault is seeded automatically on first start (configurable via `AUTO_SEED_VAULTS`). Add more vaults via the UI or API — no code changes or restarts required.
+Default vaults can be seeded automatically on first start via `seed_vaults.json` (configurable via `AUTO_SEED_VAULTS`). Add more vaults via the UI or API — no code changes or restarts required.
 
 ## Architecture
 
@@ -61,9 +61,8 @@ The Backbase.io vault is seeded automatically on first start (configurable via `
 
 | Document | Description |
 |---|---|
-| [Implementation Plan](docs/1_RND_KnowledgeVault_plan.md) | Phased build plan with stories and acceptance criteria |
+| [Implementation Plan](docs/1_KnowledgeVault_plan.md) | Phased build plan with stories and acceptance criteria |
 | [Solution Architecture](docs/Architecture/Architecture.md) | Clean architecture, data model, API design, multi-vault patterns |
-| [Backbase.io Structure](docs/backbase_io_structure.md) | Analysis of the Backbase.io documentation repository |
 
 ## Project Structure
 
@@ -132,7 +131,7 @@ All platform-level settings are in `.env`. Vault-specific config lives in the da
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://vault:vault@db:5432/knowledgevault` | Async DB connection string |
-| `AZURE_OPENAI_ENDPOINT` | — | BackbaseGPT Model Proxy URL |
+| `AZURE_OPENAI_ENDPOINT` | — | Azure OpenAI endpoint URL |
 | `AZURE_OPENAI_API_KEY` | — | API key for embeddings |
 | `AZURE_OPENAI_API_VERSION` | `2023-05-15` | Azure OpenAI API version |
 | `EMBEDDING_DEPLOYMENT` | `text-embedding-3-small` | Embedding model deployment name |
@@ -299,5 +298,5 @@ Add to your Cursor or VS Code MCP settings:
 
 # Trigger re-indexing (all vaults or a specific one)
 ./scripts/reindex.sh                  # all enabled git vaults
-./scripts/reindex.sh backbase-io      # specific vault by name
+./scripts/reindex.sh my-vault          # specific vault by name
 ```

@@ -177,7 +177,7 @@ async def test_preserve_and_restore_context(app_with_memory):
                 "summary": "Explored payments docs",
                 "active_task": "Configure gateway",
                 "decisions": "Use REST v3,Enable webhooks",
-                "relevant_sources": "vault:backbase-io/payments",
+                "relevant_sources": "vault:product-docs/payments",
                 "open_questions": "Which auth method?",
             },
         )

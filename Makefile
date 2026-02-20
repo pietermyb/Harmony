@@ -110,7 +110,7 @@ reset-db: ## Reset the database (drops volume, restarts)
 reindex: ## Trigger re-indexing for all vaults
 	./scripts/reindex.sh
 
-reindex-vault: ## Trigger re-indexing for a specific vault (usage: make reindex-vault VAULT=backbase-io)
+reindex-vault: ## Trigger re-indexing for a specific vault (usage: make reindex-vault VAULT=my-vault)
 	./scripts/reindex.sh $(VAULT)
 
 clean: ## Remove Docker volumes and build artifacts

@@ -106,7 +106,7 @@ async def search_knowledge(
     top_k: int = Query(3, ge=1, le=20, description="Maximum results to return. Keep low (3-5) to avoid filling context."),
     vault_names: str | None = Query(
         None, 
-        description="Comma-separated list of vault names to filter (e.g., 'backbase-io,internal-wiki'). Leave empty to search all vaults."
+        description="Comma-separated list of vault names to filter (e.g., 'my-docs,internal-wiki'). Leave empty to search all vaults."
     ),
     product: str | None = Query(None, description="Filter by product name"),
     capability: str | None = Query(None, description="Filter by capability"),

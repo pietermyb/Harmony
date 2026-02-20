@@ -19,7 +19,7 @@ def mock_port():
     ]
     port.get_memories.return_value = [
         {"id": "mem-1", "memory": "User works on payments"},
-        {"id": "mem-2", "memory": "Prefers backbase-io vault"},
+        {"id": "mem-2", "memory": "Prefers product-docs vault"},
     ]
     port.delete_memory.return_value = None
     port.delete_user_memories.return_value = None
@@ -100,7 +100,7 @@ async def test_preserve_context(service, mock_port):
         "summary": "Explored payments documentation",
         "active_task": "Configure payment gateway",
         "decisions": ["Use REST API v3"],
-        "relevant_sources": ["vault:backbase-io/payments-config"],
+        "relevant_sources": ["vault:product-docs/payments-config"],
         "open_questions": ["Which auth method?"],
     }
     result = await service.preserve_context("user-1", "session-42", context)

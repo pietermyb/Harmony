@@ -1,4 +1,4 @@
-"""Azure OpenAI embeddings via BackbaseGPT Model Proxy."""
+"""Azure OpenAI embeddings via GPT Model Proxy."""
 
 from __future__ import annotations
 

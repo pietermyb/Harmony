@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/reindex.sh                  # index all enabled git vaults
-#   ./scripts/reindex.sh backbase-io      # index a specific vault by name
+#   ./scripts/reindex.sh my-vault          # index a specific vault by name
 #
 # Compatible with both Docker Compose and Podman Compose.
 set -euo pipefail

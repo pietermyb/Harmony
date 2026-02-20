@@ -1,10 +1,10 @@
-# RnD Knowledge Vault — Implementation Plan
+# Harmony Knowledge Vault — Implementation Plan
 
 ## Project Summary
 
 Build a **multi-vault** RAG (Retrieval-Augmented Generation) Knowledge Platform for RnD. The platform manages one or more independent **Vaults** — each representing a distinct knowledge source (git repository, local directory, or manually curated content). Vaults can be registered, configured, indexed, and searched independently or together via cross-vault search.
 
-The **first vault** is Backbase.io documentation (`git@github.com:backbase-rnd/documentation.git`), which contains **~34,300 AsciiDoc (`.adoc`) files** organised by product, version, capability, and platform. Additional vaults (e.g., internal wikis, Confluence exports, API specifications, runbooks) can be added at runtime through the API or UI — no code changes or restarts required.
+Vaults can contain any git-hosted content — AsciiDoc, Markdown, OpenAPI specs, and more. Additional vaults (e.g., internal wikis, Confluence exports, API specifications, runbooks) can be added at runtime through the API or UI — no code changes or restarts required.
 
 Documents are processed with **Docling**, stored as embeddings in **PostgreSQL + pgVector**, exposed via a **FastAPI** backend with an **MCP server**, and searchable through a lightweight **React** UI.
 
@@ -15,7 +15,7 @@ The entire stack runs as Docker containers orchestrated via `docker-compose.yml`
 | Layer | Technology |
 |---|---|
 | Document Processing | Docling (HybridChunker) |
-| Embeddings | Azure OpenAI via BackbaseGPT Model Proxy (`text-embedding-3-small` default, `text-embedding-ada-002` supported) |
+| Embeddings | Pluggable provider: OpenAI, OpenRouter, or Ollama (`text-embedding-3-small` default) |
 | Vector Store | PostgreSQL 16 + pgVector |
 | Backend API | Python 3.12 + FastAPI |
 | MCP Server | fastapi-mcp (mounted on FastAPI) |
@@ -40,7 +40,7 @@ The entire stack runs as Docker containers orchestrated via `docker-compose.yml`
                      └──────────────────────────────────┘
 
 Vaults (registered at runtime):
-  ├── backbase-io        (git, .adoc, version-aware)
+  ├── product-docs       (git, .adoc, version-aware)
   ├── internal-wiki      (git, .md, frontmatter metadata)
   └── ...                (added via API / UI)
 ```
@@ -52,7 +52,7 @@ Vaults (registered at runtime):
 ### Multi-Vault Platform
 - [ ] The system supports multiple independent **Vaults** — each with its own git repo, file types, exclusion rules, and metadata strategy
 - [ ] Vaults can be registered, updated, disabled, and deleted at runtime via the REST API and React UI
-- [ ] Backbase.io is seeded as the default vault on first startup (configurable via `AUTO_SEED_VAULTS`)
+- [ ] Default vaults from `seed_vaults.json` are seeded on first startup (configurable via `AUTO_SEED_VAULTS`)
 - [ ] Additional vaults can be added without code changes or container restarts
 
 ### Infrastructure
@@ -61,10 +61,10 @@ Vaults (registered at runtime):
 - [ ] Environment is fully configurable via `.env` file (platform-level settings); vault-level settings are managed in the database
 
 ### Indexing (per vault)
-- [ ] Backbase.io documentation repo is cloned and indexed on first start
+- [ ] Configured git vaults are cloned and indexed on first start
 - [ ] Only the **latest version** per product is indexed for version-aware vaults
 - [ ] AsciiDoc (`.adoc`) files are parsed via Docling and chunked with HybridChunker
-- [ ] Structured metadata is extracted per vault's configured strategy (path-based for Backbase.io)
+- [ ] Structured metadata is extracted per vault's configured strategy (path-based, frontmatter, or none)
 - [ ] Non-content files are excluded per vault's `exclude_patterns`
 - [ ] Chunks + embeddings are stored in PostgreSQL with pgVector, scoped by `vault_id`
 - [ ] Background indexing does not block the API
@@ -263,7 +263,7 @@ Vaults (registered at runtime):
 - [x] **2.1.4** Create `backend/app/application/file_discovery.py` — vault-aware file filtering:
   - `resolve_latest_versions(repo_dir)` — scan product directories, detect version subdirs, return map of `{product: latest_version_path}` (only used when `vault.version_aware = true`)
   - `filter_indexable_files(files, vault)` — exclude non-content files using `vault.exclude_patterns`:
-    - Skip patterns configured per vault (Backbase.io defaults: `_config.adoc`, `_navigation.adoc`, `images/`, `archive/`, `.vale/`, `dependency-component-versions/`, `partials/`)
+    - Skip patterns configured per vault (e.g. `_config.adoc`, `_navigation.adoc`, `images/`, `archive/`, `partials/`)
     - Skip older version directories when `vault.version_aware = true`
   - `extract_metadata(file_path, strategy)` — parse structured metadata per vault's `metadata_extraction` strategy:
     - `path_based`: `{product}/{version}/{capability}/{platform}/{filename}` → `product`, `version`, `capability`, `platform`, `content_type`
@@ -288,11 +288,11 @@ Vaults (registered at runtime):
 - [x] **2.2.6** Handle Docling errors gracefully: log failures, skip unprocessable files, continue pipeline
 - [x] **2.2.7** Add unit tests in `backend/tests/unit/adapters/test_docling_processor.py` with sample `.adoc` test documents (plain, with tables, with includes, with xref cross-references)
 
-### Story 2.3: Embedding Service (Azure OpenAI via BackbaseGPT Model Proxy)
+### Story 2.3: Embedding Service
 
 - [x] **2.3.1** Add `openai` to `requirements.txt`
 - [x] **2.3.2** Create `backend/app/adapters/embeddings/azure_openai_embedder.py` with class `AzureOpenAIEmbedder` implementing `EmbeddingPort`:
-  - `__init__(endpoint, api_key, api_version, deployment)` — initialise `openai.AzureOpenAI` client pointing at BackbaseGPT Model Proxy
+  - `__init__(endpoint, api_key, api_version, deployment)` — initialise `openai.AzureOpenAI` client pointing at the configured AI provider
   - `embed_text(text: str) -> list[float]` — returns 1536-dim vector via Azure OpenAI embeddings API
   - `embed_batch(texts: list[str]) -> list[list[float]]` — batch embedding (API accepts up to 2048 inputs)
   - Azure API format: `POST {endpoint}/openai/deployments/{deployment}/embeddings?api-version={api_version}` with `Api-Key` header
@@ -338,19 +338,7 @@ Vaults (registered at runtime):
   - Load from environment / `.env`
 - [x] **3.1.3** Create `backend/seed_vaults.json` — default vault definitions seeded on first start:
   ```json
-  [
-    {
-      "name": "backbase-io",
-      "description": "Backbase.io product documentation",
-      "source_type": "git",
-      "repo_url": "git@github.com:backbase-rnd/documentation.git",
-      "branch": "main",
-      "file_extensions": [".adoc"],
-      "exclude_patterns": ["_config.adoc", "_navigation.adoc", "images/", "archive/", ".vale/", "dependency-component-versions/"],
-      "version_aware": true,
-      "metadata_extraction": "path_based"
-    }
-  ]
+  []
   ```
 - [x] **3.1.4** Create `backend/app/api/dependencies.py` — composition root:
   - `Depends()` factories wiring concrete adapters to domain protocols
@@ -446,7 +434,7 @@ Vaults (registered at runtime):
 - [x] **4.1.1** Add `fastapi-mcp` to `requirements.txt`
 - [x] **4.1.2** Create `backend/app/adapters/mcp/server.py`:
   - Import FastAPI app
-  - Create `FastApiMCP(app, name="knowledge-vault", description="RnD Knowledge Vault — multi-vault knowledge platform")`
+  - Create `FastApiMCP(app, name="knowledge-vault", description="Harmony Knowledge Vault — multi-vault knowledge platform")`
   - Mount with `mcp.mount_http()` — exposes at `/mcp`
 - [x] **4.1.3** Verify MCP endpoint is accessible at `http://localhost:8000/mcp`
 
@@ -559,7 +547,7 @@ Vaults (registered at runtime):
 
 - [x] **6.1.1** Write a docker-compose based integration test:
   - Start all services
-  - Verify default vault (Backbase.io) is seeded
+  - Verify default vaults from `seed_vaults.json` are seeded
   - **Register a second test vault** via the API
   - Trigger indexing for both vaults
   - Wait for completion
@@ -614,7 +602,7 @@ Vaults (registered at runtime):
 
 ## Phase 7 — mem0 Memory Layer: Core Integration
 
-> **Goal**: Give AI agents that connect via MCP a persistent memory layer so they retain context across sessions — what the user searched for, which vaults are relevant, what terminology matters, and what decisions were made. Powered by [mem0](https://github.com/mem0ai/mem0) (open-source), reusing the existing PostgreSQL + pgVector database and Azure OpenAI (BackbaseGPT Model Proxy) for embeddings.
+> **Goal**: Give AI agents that connect via MCP a persistent memory layer so they retain context across sessions — what the user searched for, which vaults are relevant, what terminology matters, and what decisions were made. Powered by [mem0](https://github.com/mem0ai/mem0) (open-source), reusing the existing PostgreSQL + pgVector database and the configured AI provider for embeddings.
 >
 > **Reference**: [mem0 docs](https://docs.mem0.ai) · [pgVector config](https://docs.mem0.ai/components/vectordbs/dbs/pgvector) · [Azure OpenAI embedder](https://docs.mem0.ai/components/embedders/models/azure_openai) · [Azure OpenAI LLM](https://docs.mem0.ai/components/llms/models/azure_openai)
 
@@ -747,7 +735,7 @@ Vaults (registered at runtime):
       "summary": "Brief description of what this session accomplished",
       "active_task": "What the user is currently working on",
       "decisions": ["Key decisions made during this session"],
-      "relevant_sources": ["vault:backbase-io/doc-id-1", "vault:internal-wiki/doc-id-2"],
+      "relevant_sources": ["vault:product-docs/doc-id-1", "vault:internal-wiki/doc-id-2"],
       "open_questions": ["Unresolved items the next agent should address"],
       "custom_notes": "Any additional context the agent wants to preserve"
     }

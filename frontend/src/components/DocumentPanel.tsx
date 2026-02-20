@@ -115,7 +115,7 @@ export default function DocumentPanel({ document, vaultName, onClose, onClassifi
                   value={product}
                   onChange={(e) => { setProduct(e.target.value); setDirty(true); }}
                   className={fieldClass}
-                  placeholder="e.g. Backbase Platform"
+                  placeholder="e.g. My Platform"
                 />
               </div>
               <div>

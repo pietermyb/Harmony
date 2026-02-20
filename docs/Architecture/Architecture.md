@@ -7,7 +7,7 @@
 | **Clean / Onion Architecture** | Domain logic has zero knowledge of frameworks, databases, or transport. Dependencies point inward. |
 | **Dependency Inversion** | Every service depends on abstractions (protocols / interfaces), never concrete implementations. |
 | **Single Responsibility** | Each module, class, and container owns exactly one reason to change. |
-| **Multi-Vault by Design** | Every data path is scoped to a Vault. Backbase.io is one vault; additional vaults (internal wikis, Confluence exports, API specs, etc.) can be registered at runtime without code changes. |
+| **Multi-Vault by Design** | Every data path is scoped to a Vault. Additional vaults (internal wikis, Confluence exports, API specs, etc.) can be registered at runtime without code changes. |
 | **12-Factor App** | Config from environment, stateless processes, disposable containers, dev/prod parity. |
 | **Explicit over Implicit** | No magic globals; all dependencies are injected via FastAPI's `Depends()` and constructor args. |
 
@@ -15,7 +15,7 @@
 
 ## 2. High-Level System View
 
-The platform manages one or more **Vaults** — independent knowledge sources that are indexed, searched, and administered separately (or together, via cross-vault search). Backbase.io documentation is the first vault; additional vaults (e.g., internal wikis, Confluence spaces, API specifications, runbooks) are added through the API or UI at any time.
+The platform manages one or more **Vaults** — independent knowledge sources that are indexed, searched, and administered separately (or together, via cross-vault search). Additional vaults (e.g., internal wikis, Confluence spaces, API specifications, runbooks) are added through the API or UI at any time.
 
 ```mermaid
 graph TB
@@ -46,7 +46,7 @@ graph TB
 graph TD
     platform["Knowledge Vault Platform"]
     
-    vault1["Vault: backbase-io<br/>━━━━━━━━━━━━━<br/>type: git<br/>format: asciidoc<br/>repo: docs.git"]
+    vault1["Vault: product-docs<br/>━━━━━━━━━━━━━<br/>type: git<br/>format: asciidoc<br/>repo: docs.git"]
     vault2["Vault: internal-wiki<br/>━━━━━━━━━━━━━<br/>type: git<br/>format: markdown<br/>repo: wiki.git"]
     vault3["Vault: api-specs<br/>━━━━━━━━━━━━━<br/>type: git<br/>format: openapi<br/>repo: specs.git"]
     
@@ -195,7 +195,7 @@ The domain ring is **pure Python** with zero third-party imports. It defines wha
 class Vault:
     """A distinct knowledge source — the top-level organisational unit."""
     id: UUID
-    name: str                         # e.g. "backbase-io", "internal-wiki"
+    name: str                         # e.g. "product-docs", "internal-wiki"
     description: str
     source_type: VaultSourceType      # enum: GIT, LOCAL, MANUAL
     repo_url: str | None              # git clone URL (None for MANUAL vaults)
@@ -343,11 +343,11 @@ Adapters implement the domain protocols and are the only layer that touches thir
 | Adapter | Implements | External Dependency |
 |---|---|---|
 | `DocumentRepositoryPG` | `DocumentRepository` | SQLAlchemy + asyncpg + pgvector |
-| `AzureOpenAIEmbedder` | `EmbeddingPort` | openai Python SDK (`AzureOpenAI` client) via BackbaseGPT Model Proxy |
+| `AzureOpenAIEmbedder` | `EmbeddingPort` | openai Python SDK (`AzureOpenAI` client) via configured AI provider |
 | `DoclingProcessor` | `DocProcessorPort` | docling, docling-core |
 | `GitClient` | `GitPort` | asyncio subprocess (git CLI) |
 
-> **Embedding provider**: Azure OpenAI via **BackbaseGPT Model Proxy** (`https://oai.stg.azure.backbase.eu`). Available deployments: `text-embedding-3-small` (1536-dim, default), `text-embedding-ada-002` (1536-dim). The adapter uses the `AzureOpenAI` client from the `openai` Python SDK — not direct OpenAI.
+> **Embedding provider**: Configured via environment variables (supports OpenAI, OpenRouter, Ollama). Default deployment: `text-embedding-3-small` (1536-dim). The adapter uses the `AzureOpenAI` / `AsyncOpenAI` client from the `openai` Python SDK.
 
 ### 3.5 API Layer — Thin Transport
 
@@ -509,7 +509,7 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    A["Query: 'How do I configure identity?'<br/>+ vault_ids: [&lt;backbase-io-uuid&gt;] (optional)"]
+    A["Query: 'How do I configure identity?'<br/>+ vault_ids: [&lt;vault-uuid&gt;] (optional)"]
     B["EmbeddingPort.embed_text(query)"]
     C["Vector: [0.12, -0.34, ..., 0.07]<br/>(1536-dim via OpenAI)"]
     D["SQL Query:<br/>SELECT d.id, d.title, d.content, d.file_path, d.metadata,<br/>v.name AS vault_name,<br/>1 - (d.embedding &lt;=&gt; $1) AS score<br/>FROM documents d<br/>JOIN vaults v ON v.id = d.vault_id<br/>WHERE ($2::uuid[] IS NULL OR d.vault_id = ANY($2))<br/>AND v.enabled = true<br/>ORDER BY d.embedding &lt;=&gt; $1<br/>LIMIT $3"]
@@ -551,12 +551,12 @@ flowchart LR
 
 ### Processing Rules
 
-These are **per-vault configurable** — each vault defines its own file extensions, exclusion patterns, and metadata strategy. The defaults below describe the **Backbase.io vault**:
+These are **per-vault configurable** — each vault defines its own file extensions, exclusion patterns, and metadata strategy. Example for an AsciiDoc vault:
 
-- **Primary format**: AsciiDoc (`.adoc`) — the Backbase.io repo contains ~34,300 `.adoc` files
+- **Primary format**: AsciiDoc (`.adoc`) or Markdown (`.md`) — configurable per vault
 - **Version filtering**: Only the latest version per product is indexed (enabled when `vault.version_aware = true`)
-- **File exclusion**: Driven by `vault.exclude_patterns` — Backbase.io defaults: `_config.adoc`, `_navigation.adoc`, `images/`, `archive/`, `.vale/`, `dependency-component-versions/`
-- **Metadata extraction**: Driven by `vault.metadata_extraction` strategy — Backbase.io uses `path_based`: parse `product`, `version`, `capability`, `platform`, `content_type` from file path (`{product}/{version}/{capability}/{platform}/{file}`). Other vaults may use `frontmatter` (YAML front matter) or `none`.
+- **File exclusion**: Driven by `vault.exclude_patterns` — e.g. `_config.adoc`, `_navigation.adoc`, `images/`, `archive/`
+- **Metadata extraction**: Driven by `vault.metadata_extraction` strategy — `path_based` parses `product`, `version`, `capability`, `platform`, `content_type` from file path (`{product}/{version}/{capability}/{platform}/{file}`). Other vaults may use `frontmatter` (YAML front matter) or `none`.
 - **AsciiDoc handling**: If Docling lacks native `.adoc` support, pre-convert to HTML via `asciidoctor` before processing
 - **`include::` directives**: Resolve relative includes from `partials/` or process files standalone with graceful fallback
 - **Chunk sizing**: HybridChunker with max 512 tokens (aligned to embedding model tokenizer)
@@ -813,7 +813,7 @@ All configuration is externalised via environment variables loaded through `pyda
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://vault:vault@db:5432/knowledgevault` | Async DB connection |
-| `AZURE_OPENAI_ENDPOINT` | `https://oai.stg.azure.backbase.eu` | BackbaseGPT Model Proxy endpoint (Azure OpenAI compatible) |
+| `AZURE_OPENAI_ENDPOINT` | *(required)* | Azure OpenAI endpoint (or compatible proxy) |
 | `AZURE_OPENAI_API_KEY` | *(required)* | API key for the Azure OpenAI proxy |
 | `AZURE_OPENAI_API_VERSION` | `2023-05-15` | Azure OpenAI API version |
 | `EMBEDDING_DEPLOYMENT` | `text-embedding-3-small` | Azure deployment name (`text-embedding-3-small` or `text-embedding-ada-002`) |
@@ -829,11 +829,11 @@ All configuration is externalised via environment variables loaded through `pyda
 
 Individual vault configuration is managed through the API / UI, not environment variables. This allows vaults to be added at runtime without restarts.
 
-| Field | Example (Backbase.io vault) | Description |
+| Field | Example | Description |
 |---|---|---|
-| `name` | `backbase-io` | Unique vault identifier |
+| `name` | `product-docs` | Unique vault identifier |
 | `source_type` | `git` | `git`, `local`, or `manual` |
-| `repo_url` | `git@github.com:backbase-rnd/documentation.git` | Repository to clone |
+| `repo_url` | `git@github.com:org/documentation.git` | Repository to clone |
 | `branch` | `main` | Branch to track |
 | `file_extensions` | `[".adoc"]` | File types to index |
 | `exclude_patterns` | `["_config.adoc", "_navigation.adoc", "images/", ...]` | Patterns to skip |
@@ -842,7 +842,7 @@ Individual vault configuration is managed through the API / UI, not environment 
 
 ### 11.3 Default Vault Seed
 
-On first startup (when `AUTO_SEED_VAULTS=true` and the `vaults` table is empty), the platform creates the **Backbase.io** vault with the settings above. Additional default vaults can be defined in a `seed_vaults.json` file mounted into the backend container.
+On first startup (when `AUTO_SEED_VAULTS=true` and the `vaults` table is empty), the platform seeds any vaults defined in `seed_vaults.json`. Additional vaults can be added at runtime via the API or UI.
 
 ---
 
