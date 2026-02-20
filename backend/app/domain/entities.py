@@ -121,6 +121,22 @@ class Document:
     updated_at: datetime = field(default_factory=_utcnow)
 
 
+class TagType(str, enum.Enum):
+    TOPIC = "topic"
+    TECHNOLOGY = "technology"
+    ENTITY = "entity"
+    DOMAIN = "domain"
+    CONTENT_TYPE = "content_type"
+
+
+@dataclass
+class Tag:
+    tag_type: str
+    tag_value: str
+    confidence: float = 0.5
+    source: str = "heuristic"
+
+
 @dataclass
 class IndexingJob:
     vault_id: UUID

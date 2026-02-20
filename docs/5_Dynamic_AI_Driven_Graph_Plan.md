@@ -169,13 +169,13 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **New file: `backend/app/adapters/persistence/tag_models.py`**
 
-- [ ] **1.1.1** Create `DocumentTagModel` with columns: `id` (UUID PK), `document_id` (UUID FK → documents.id ON DELETE CASCADE), `tag_type` (VARCHAR 50), `tag_value` (VARCHAR 255), `confidence` (FLOAT), `source` (VARCHAR 20), `created_at` (TIMESTAMPTZ)
-- [ ] **1.1.2** Add `__table_args__` with `UniqueConstraint("document_id", "tag_type", "tag_value", name="uq_document_tag")`
+- [x] **1.1.1** Create `DocumentTagModel` with columns: `id` (UUID PK), `document_id` (UUID FK → documents.id ON DELETE CASCADE), `tag_type` (VARCHAR 50), `tag_value` (VARCHAR 255), `confidence` (FLOAT), `source` (VARCHAR 20), `created_at` (TIMESTAMPTZ)
+- [x] **1.1.2** Add `__table_args__` with `UniqueConstraint("document_id", "tag_type", "tag_value", name="uq_document_tag")`
 
 **File: `backend/app/adapters/persistence/database.py`**
 
-- [ ] **1.1.3** Add startup migration: `CREATE TABLE IF NOT EXISTS document_tags` with all columns and indexes (`idx_document_tags_doc`, `idx_document_tags_type`, `uq_document_tag`)
-- [ ] **1.1.4** Ensure `Base.metadata.create_all` picks up the new model by importing `tag_models` in the database init path
+- [x] **1.1.3** Add startup migration: `CREATE TABLE IF NOT EXISTS document_tags` with all columns and indexes (`idx_document_tags_doc`, `idx_document_tags_type`, `uq_document_tag`)
+- [x] **1.1.4** Ensure `Base.metadata.create_all` picks up the new model by importing `tag_models` in the database init path
 
 ---
 
@@ -183,8 +183,8 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/domain/entities.py`**
 
-- [ ] **1.2.1** Add a `Tag` dataclass: `tag_type: str`, `tag_value: str`, `confidence: float = 0.5`, `source: str = "heuristic"`
-- [ ] **1.2.2** Add `TagType` enum with values: `TOPIC = "topic"`, `TECHNOLOGY = "technology"`, `ENTITY = "entity"`, `DOMAIN = "domain"`, `CONTENT_TYPE = "content_type"`
+- [x] **1.2.1** Add a `Tag` dataclass: `tag_type: str`, `tag_value: str`, `confidence: float = 0.5`, `source: str = "heuristic"`
+- [x] **1.2.2** Add `TagType` enum with values: `TOPIC = "topic"`, `TECHNOLOGY = "technology"`, `ENTITY = "entity"`, `DOMAIN = "domain"`, `CONTENT_TYPE = "content_type"`
 
 ---
 
@@ -192,17 +192,17 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **New file: `backend/app/adapters/persistence/tag_repo.py`**
 
-- [ ] **1.3.1** Create `TagRepository` class accepting an `AsyncSession`
-- [ ] **1.3.2** Implement `save_tags(document_id: UUID, tags: list[Tag])` — bulk insert with ON CONFLICT DO NOTHING for the unique constraint
-- [ ] **1.3.3** Implement `get_tags_for_documents(doc_ids: list[UUID]) -> dict[UUID, list[Tag]]` — bulk fetch tags keyed by document_id
-- [ ] **1.3.4** Implement `delete_tags_for_document(document_id: UUID)` — cascade helper for re-indexing
-- [ ] **1.3.5** Implement `get_top_tags(vault_id: UUID | None, tag_type: str | None, limit: int = 50) -> list[dict]` — returns `{tag_type, tag_value, count}` for the most frequent tags, optionally filtered by vault and type
-- [ ] **1.3.6** Implement `get_tag_co_occurrences(vault_id: UUID | None, min_count: int = 2, limit: int = 200) -> list[dict]` — returns `{tag_a_type, tag_a_value, tag_b_type, tag_b_value, shared_count}` for tag pairs appearing on the same document
-- [ ] **1.3.7** Implement `get_documents_by_tag(tag_type: str, tag_value: str, vault_id: UUID | None) -> list[UUID]` — returns document IDs matching a specific tag
+- [x] **1.3.1** Create `TagRepository` class accepting an `AsyncSession`
+- [x] **1.3.2** Implement `save_tags(document_id: UUID, tags: list[Tag])` — bulk insert with ON CONFLICT DO NOTHING for the unique constraint
+- [x] **1.3.3** Implement `get_tags_for_documents(doc_ids: list[UUID]) -> dict[UUID, list[Tag]]` — bulk fetch tags keyed by document_id
+- [x] **1.3.4** Implement `delete_tags_for_document(document_id: UUID)` — cascade helper for re-indexing
+- [x] **1.3.5** Implement `get_top_tags(vault_id: UUID | None, tag_type: str | None, limit: int = 50) -> list[dict]` — returns `{tag_type, tag_value, count}` for the most frequent tags, optionally filtered by vault and type
+- [x] **1.3.6** Implement `get_tag_co_occurrences(vault_id: UUID | None, min_count: int = 2, limit: int = 200) -> list[dict]` — returns `{tag_a_type, tag_a_value, tag_b_type, tag_b_value, shared_count}` for tag pairs appearing on the same document
+- [x] **1.3.7** Implement `get_documents_by_tag(tag_type: str, tag_value: str, vault_id: UUID | None) -> list[UUID]` — returns document IDs matching a specific tag
 
 **File: `backend/app/api/dependencies.py`**
 
-- [ ] **1.3.8** Add `get_tag_repo()` dependency factory returning a `TagRepository` bound to the current session
+- [x] **1.3.8** Add `get_tag_repo()` dependency factory returning a `TagRepository` bound to the current session
 
 ---
 
@@ -212,8 +212,8 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/application/classification_service.py`**
 
-- [ ] **2.1.1** Add `tags: list[Tag] = field(default_factory=list)` to `ClassificationResult`
-- [ ] **2.1.2** Keep the existing `product`, `capability`, `platform`, `content_type` fields on `ClassificationResult` for backward compatibility — they will be derived from tags
+- [x] **2.1.1** Add `tags: list[Tag] = field(default_factory=list)` to `ClassificationResult`
+- [x] **2.1.2** Keep the existing `product`, `capability`, `platform`, `content_type` fields on `ClassificationResult` for backward compatibility — they will be derived from tags
 
 ---
 
@@ -221,11 +221,11 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/application/classification_service.py`**
 
-- [ ] **2.2.1** Replace the `_classify_with_llm` prompt with the new dynamic tag prompt (extract topics, technologies, entities, domain, content_type)
-- [ ] **2.2.2** Parse the LLM JSON response into a list of `Tag` objects: one tag per item in `topics`, `technologies`, `entities` arrays; one tag for `domain` (if non-empty); one tag for `content_type`
-- [ ] **2.2.3** Set `confidence=0.9` and `source="llm"` on all LLM-produced tags
-- [ ] **2.2.4** Backfill the legacy `ClassificationResult` fields from tags: `product` ← first entity or domain tag; `capability` ← first topic tag; `content_type` ← content_type tag
-- [ ] **2.2.5** Keep `known_products` / `known_capabilities` parameters but rename to `known_entities` / `known_topics` for the LLM hint
+- [x] **2.2.1** Replace the `_classify_with_llm` prompt with the new dynamic tag prompt (extract topics, technologies, entities, domain, content_type)
+- [x] **2.2.2** Parse the LLM JSON response into a list of `Tag` objects: one tag per item in `topics`, `technologies`, `entities` arrays; one tag for `domain` (if non-empty); one tag for `content_type`
+- [x] **2.2.3** Set `confidence=0.9` and `source="llm"` on all LLM-produced tags
+- [x] **2.2.4** Backfill the legacy `ClassificationResult` fields from tags: `product` ← first entity or domain tag; `capability` ← first topic tag; `content_type` ← content_type tag
+- [x] **2.2.5** Keep `known_products` / `known_capabilities` parameters but rename to `known_entities` / `known_topics` for the LLM hint
 
 ---
 
@@ -233,9 +233,9 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/application/classification_service.py`**
 
-- [ ] **2.3.1** Update `_classify_with_heuristics` to return `Tag` objects: a `content_type` tag from file extension or keyword matching, and a `topic` tag from the sanitised document title stem
-- [ ] **2.3.2** Set `confidence=0.4` and `source="heuristic"` on heuristic tags
-- [ ] **2.3.3** Backfill the legacy `ClassificationResult.content_type` from the heuristic tags
+- [x] **2.3.1** Update `_classify_with_heuristics` to return `Tag` objects: a `content_type` tag from file extension or keyword matching, and a `topic` tag from the sanitised document title stem
+- [x] **2.3.2** Set `confidence=0.4` and `source="heuristic"` on heuristic tags
+- [x] **2.3.3** Backfill the legacy `ClassificationResult.content_type` from the heuristic tags
 
 ---
 
@@ -245,10 +245,10 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/application/indexing_service.py`**
 
-- [ ] **3.1.1** Add `tag_repo: TagRepository` as a constructor parameter to `IndexingService`
-- [ ] **3.1.2** After AI classification (lines ~450-473), extract `tags` from `ClassificationResult` and save them via `tag_repo.save_tags(doc.id, tags)` for each document
-- [ ] **3.1.3** Before re-indexing a file, call `tag_repo.delete_tags_for_document(doc_id)` to clear stale tags from previous runs
-- [ ] **3.1.4** Also produce tags from heuristic classification when no AI provider is configured — every document should have at least a `content_type` tag
+- [x] **3.1.1** Add `tag_repo: TagRepository` as a constructor parameter to `IndexingService`
+- [x] **3.1.2** After AI classification (lines ~450-473), extract `tags` from `ClassificationResult` and save them via `tag_repo.save_tags(doc.id, tags)` for each document
+- [x] **3.1.3** Before re-indexing a file, call `tag_repo.delete_tags_for_document(doc_id)` to clear stale tags from previous runs
+- [x] **3.1.4** Also produce tags from heuristic classification when no AI provider is configured — every document should have at least a `content_type` tag
 
 ---
 
@@ -256,8 +256,8 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/application/indexing_service.py`**
 
-- [ ] **3.2.1** Change the classification guard (line ~452) from `vault.metadata_extraction == MetadataExtraction.AI` to simply checking `self._classification_service is not None` — always classify when an AI provider is available
-- [ ] **3.2.2** Always run heuristic classification as a baseline, then overlay LLM tags on top (LLM tags take precedence by higher confidence)
+- [x] **3.2.1** Change the classification guard (line ~452) from `vault.metadata_extraction == MetadataExtraction.AI` to simply checking `self._classification_service is not None` — always classify when an AI provider is available
+- [x] **3.2.2** Always run heuristic classification as a baseline, then overlay LLM tags on top (LLM tags take precedence by higher confidence)
 
 ---
 
@@ -265,12 +265,12 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/workers/indexing_worker.py`**
 
-- [ ] **3.3.1** Instantiate `TagRepository` in `_build_indexing_service` and pass it to `IndexingService`
-- [ ] **3.3.2** Same for `_build_api_indexing_service` if it exists
+- [x] **3.3.1** Instantiate `TagRepository` in `_build_indexing_service` and pass it to `IndexingService`
+- [x] **3.3.2** Same for `_build_api_indexing_service` if it exists
 
 **File: `backend/app/api/dependencies.py`**
 
-- [ ] **3.3.3** Update `get_indexing_service` dependency to include the `TagRepository`
+- [x] **3.3.3** Update `get_indexing_service` dependency to include the `TagRepository`
 
 ---
 
@@ -280,8 +280,8 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/api/graph.py`**
 
-- [ ] **4.1.1** Add new `relationship_type` options to `_RELATIONSHIP_TYPES`: `topic_map`, `technology_map`, `concept_network`
-- [ ] **4.1.2** Add `tag_repo: TagRepository` as a dependency parameter to `get_relationships` and `get_graph_stats`
+- [x] **4.1.1** Add new `relationship_type` options to `_RELATIONSHIP_TYPES`: `topic_map`, `technology_map`, `concept_network`
+- [x] **4.1.2** Add `tag_repo: TagRepository` as a dependency parameter to `get_relationships` and `get_graph_stats`
 
 ---
 
@@ -289,9 +289,9 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/api/graph.py`**
 
-- [ ] **4.2.1** Implement `_build_topic_map(tag_repo, vault_id, add_node, add_edge)`: fetch top `topic` tags as hub nodes, fetch documents per topic as leaf nodes, add doc → topic edges
-- [ ] **4.2.2** Size topic nodes by document count (log scale)
-- [ ] **4.2.3** Limit to top 30 topics and 200 documents to keep the graph performant
+- [x] **4.2.1** Implement `_build_topic_map(tag_repo, vault_id, add_node, add_edge)`: fetch top `topic` tags as hub nodes, fetch documents per topic as leaf nodes, add doc → topic edges
+- [x] **4.2.2** Size topic nodes by document count (log scale)
+- [x] **4.2.3** Limit to top 30 topics and 200 documents to keep the graph performant
 
 ---
 
@@ -299,7 +299,7 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/api/graph.py`**
 
-- [ ] **4.3.1** Implement `_build_technology_map(tag_repo, vault_id, add_node, add_edge)`: same pattern as topic map but for `technology` tags
+- [x] **4.3.1** Implement `_build_technology_map(tag_repo, vault_id, add_node, add_edge)`: same pattern as topic map but for `technology` tags
 
 ---
 
@@ -307,10 +307,10 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/api/graph.py`**
 
-- [ ] **4.4.1** Implement `_build_concept_network(tag_repo, vault_id, add_node, add_edge)`: fetch tag co-occurrences from `tag_repo.get_tag_co_occurrences()`, create a node per unique tag, create weighted edges between co-occurring tags
-- [ ] **4.4.2** Edge width proportional to `shared_count`
-- [ ] **4.4.3** Filter to co-occurrences with `min_count >= 2` to avoid noise
-- [ ] **4.4.4** Limit to 100 tag nodes and 300 edges
+- [x] **4.4.1** Implement `_build_concept_network(tag_repo, vault_id, add_node, add_edge)`: fetch tag co-occurrences from `tag_repo.get_tag_co_occurrences()`, create a node per unique tag, create weighted edges between co-occurring tags
+- [x] **4.4.2** Edge width proportional to `shared_count`
+- [x] **4.4.3** Filter to co-occurrences with `min_count >= 2` to avoid noise
+- [x] **4.4.4** Limit to 100 tag nodes and 300 edges
 
 ---
 
@@ -318,8 +318,8 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/api/graph.py`**
 
-- [ ] **4.5.1** Rewrite `_build_vault_view` to show `vault → domain tags → topic tags` instead of `vault → content_type → document`
-- [ ] **4.5.2** Fall back to `vault → content_type → document` when no tags are available
+- [x] **4.5.1** Rewrite `_build_vault_view` to show `vault → domain tags → topic tags` instead of `vault → content_type → document`
+- [x] **4.5.2** Fall back to `vault → content_type → document` when no tags are available
 
 ---
 
@@ -327,8 +327,8 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/api/graph.py`**
 
-- [ ] **4.6.1** Replace the stats endpoint to return tag-based counts: `unique_topics`, `unique_technologies`, `unique_entities`, `unique_domains`, `unique_content_types`, `total_tags`, `total_documents`
-- [ ] **4.6.2** Include top-5 lists for each tag type for display in the stats panel
+- [x] **4.6.1** Replace the stats endpoint to return tag-based counts: `unique_topics`, `unique_technologies`, `unique_entities`, `unique_domains`, `unique_content_types`, `total_tags`, `total_documents`
+- [x] **4.6.2** Include top-5 lists for each tag type for display in the stats panel
 
 ---
 
@@ -336,9 +336,9 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `backend/app/api/graph.py`**
 
-- [ ] **4.7.1** Change the default `relationship_type` from `"all"` to `"topic_map"`
-- [ ] **4.7.2** Remove the old `_build_classification_hierarchy` function (Product → Capability → Platform)
-- [ ] **4.7.3** Keep `_build_file_hierarchy` unchanged
+- [x] **4.7.1** Change the default `relationship_type` from `"all"` to `"topic_map"`
+- [x] **4.7.2** Remove the old `_build_classification_hierarchy` function (Product → Capability → Platform)
+- [x] **4.7.3** Keep `_build_file_hierarchy` unchanged
 
 ---
 
@@ -348,8 +348,8 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `frontend/src/api/types.ts`**
 
-- [ ] **5.1.1** Update `GraphStats` to include: `unique_topics`, `unique_technologies`, `unique_entities`, `unique_domains`, `unique_content_types`, `total_tags`, `top_topics`, `top_technologies`, `top_entities`, `top_domains`
-- [ ] **5.1.2** Update `GraphNode` type field to accept new tag types: `topic`, `technology`, `entity`, `domain`, `content_type`, `document`, `vault`, `folder`, `file`
+- [x] **5.1.1** Update `GraphStats` to include: `unique_topics`, `unique_technologies`, `unique_entities`, `unique_domains`, `unique_content_types`, `total_tags`, `top_topics`, `top_technologies`, `top_entities`, `top_domains`
+- [x] **5.1.2** Update `GraphNode` type field to accept new tag types: `topic`, `technology`, `entity`, `domain`, `content_type`, `document`, `vault`, `folder`, `file`
 
 ---
 
@@ -357,7 +357,7 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `frontend/src/pages/GraphPage.tsx`**
 
-- [ ] **5.2.1** Update `getNodeColor` to use Dracula palette:
+- [x] **5.2.1** Update `getNodeColor` to use Dracula palette:
   - `topic` → Purple (`#BD93F9`)
   - `technology` → Cyan (`#8BE9FD`)
   - `entity` → Orange (`#FFB86C`)
@@ -367,7 +367,7 @@ When no AI provider is configured, the heuristic classifier still produces:
   - `vault` → Pink (`#FF79C6`)
   - `folder` → Selection (`#44475A`)
   - `file` → Foreground dimmed (`#6272A4`)
-- [ ] **5.2.2** Update `getNodeShape`:
+- [x] **5.2.2** Update `getNodeShape`:
   - `topic` → `dot`
   - `technology` → `diamond`
   - `entity` → `triangle`
@@ -375,7 +375,7 @@ When no AI provider is configured, the heuristic classifier still produces:
   - `content_type` → `ellipse`
   - `document` → `dot` (smaller)
   - `vault` → `diamond`
-- [ ] **5.2.3** Update `getEdgeColor` for new edge types: `has_topic`, `uses_technology`, `co_occurs`, `in_domain`
+- [x] **5.2.3** Update `getEdgeColor` for new edge types: `has_topic`, `uses_technology`, `co_occurs`, `in_domain`
 
 ---
 
@@ -383,14 +383,14 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `frontend/src/pages/GraphPage.tsx`**
 
-- [ ] **5.3.1** Replace the dropdown options:
+- [x] **5.3.1** Replace the dropdown options:
   - `topic_map` → "Topic Map" (default)
   - `technology_map` → "Technology Map"
   - `concept_network` → "Concept Network"
   - `vault_view` → "Vault Overview"
   - `files` → "File Hierarchy"
-- [ ] **5.3.2** Remove old options: "Product → Capability → Platform", "Products Only", "Capabilities Only", "Platforms Only"
-- [ ] **5.3.3** Update default `relationshipType` state from `"all"` to `"topic_map"`
+- [x] **5.3.2** Remove old options: "Product → Capability → Platform", "Products Only", "Capabilities Only", "Platforms Only"
+- [x] **5.3.3** Update default `relationshipType` state from `"all"` to `"topic_map"`
 
 ---
 
@@ -398,9 +398,9 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `frontend/src/pages/GraphPage.tsx`**
 
-- [ ] **5.4.1** Replace Product/Capability/Platform stat cards with: Topics, Technologies, Entities, Domains
-- [ ] **5.4.2** Keep the Documents count card
-- [ ] **5.4.3** Show tag counts from the updated `GraphStats` response
+- [x] **5.4.1** Replace Product/Capability/Platform stat cards with: Topics, Technologies, Entities, Domains
+- [x] **5.4.2** Keep the Documents count card
+- [x] **5.4.3** Show tag counts from the updated `GraphStats` response
 
 ---
 
@@ -408,9 +408,9 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 **File: `frontend/src/pages/GraphPage.tsx`**
 
-- [ ] **5.5.1** Replace the legend items with the new node types and their Dracula colors:
+- [x] **5.5.1** Replace the legend items with the new node types and their Dracula colors:
   - Topic (Purple dot), Technology (Cyan diamond), Entity (Orange triangle), Domain (Green box), Content Type (Yellow ellipse), Document (Comment dot), Vault (Pink diamond), Folder (Selection box)
-- [ ] **5.5.2** Remove old legend items: Product, Capability, Platform
+- [x] **5.5.2** Remove old legend items: Product, Capability, Platform
 
 ---
 

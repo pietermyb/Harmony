@@ -215,16 +215,32 @@ export interface MemoryContext {
 export interface GraphNode {
   id: string;
   label: string;
-  type: "product" | "capability" | "platform" | "file" | "folder" | "vault" | "content_type" | "document";
+  type:
+    | "topic"
+    | "technology"
+    | "entity"
+    | "domain"
+    | "content_type"
+    | "document"
+    | "vault"
+    | "folder"
+    | "file";
   count?: number;
-  product?: string;
+  size?: number;
   full_path?: string;
 }
 
 export interface GraphEdge {
   from: string;
   to: string;
-  type: "has_capability" | "supports_platform" | "contains" | "related" | "has_content_type";
+  type:
+    | "has_topic"
+    | "uses_technology"
+    | "co_occurs"
+    | "in_domain"
+    | "has_content_type"
+    | "contains";
+  width?: number;
 }
 
 export interface GraphRelationships {
@@ -236,14 +252,16 @@ export interface GraphRelationships {
 
 export interface GraphStats {
   total_documents: number;
-  unique_products: number;
-  unique_capabilities: number;
-  unique_platforms: number;
+  unique_topics: number;
+  unique_technologies: number;
+  unique_entities: number;
+  unique_domains: number;
   unique_content_types: number;
-  products: string[];
-  capabilities: string[];
-  platforms: string[];
-  content_types: string[];
+  total_tags: number;
+  top_topics: string[];
+  top_technologies: string[];
+  top_entities: string[];
+  top_domains: string[];
   vault_names: string[];
 }
 

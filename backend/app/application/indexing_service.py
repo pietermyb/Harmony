@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
+from app.adapters.persistence.tag_repo import TagRepository
 from app.domain.entities import Document, IndexingJob, IndexingStatus, MetadataExtraction, Vault
 from app.domain.exceptions import IndexingAlreadyRunning, IndexingCancelled, IndexingPaused, VaultNotFound
 from app.domain.protocols import (
@@ -46,6 +47,7 @@ class IndexingService:
         repo_cache_dir: str = "/data/repo-cache",
         session=None,
         classification_service: ClassificationService | None = None,
+        tag_repo: TagRepository | None = None,
         is_cancelled: Callable[[], bool] | None = None,
         is_paused: Callable[[], bool] | None = None,
     ) -> None:
@@ -59,6 +61,7 @@ class IndexingService:
         self._repo_cache_dir = repo_cache_dir
         self._session = session
         self._classification_service = classification_service
+        self._tag_repo = tag_repo
         self._is_cancelled = is_cancelled or (lambda: False)
         self._is_paused = is_paused or (lambda: False)
 
@@ -410,7 +413,10 @@ class IndexingService:
         cache_dir: str,
         job: IndexingJob,
     ) -> IndexingJob:
+        from app.domain.entities import Tag
+
         batch: list[Document] = []
+        pending_tags: list[tuple[UUID, list[Tag]]] = []
         files_ok = 0
         files_err = 0
 
@@ -447,12 +453,11 @@ class IndexingService:
                     except Exception:
                         logger.debug("Could not read sidecar for %s", file_path)
 
-                # AI classification: fill empty fields when strategy == "ai"
-                if (
-                    vault.metadata_extraction == MetadataExtraction.AI
-                    and self._classification_service
-                    and not any(metadata.get(k) for k in ("product", "capability", "content_type"))
-                ):
+                # Classification: always run when a classification service is
+                # available.  LLM tags are extracted when an AI provider is
+                # configured; heuristic tags are produced as a baseline regardless.
+                _file_tags = []
+                if self._classification_service:
                     title = chunks[0].heading or Path(file_path).stem
                     first_content = chunks[0].text[:800] if chunks else ""
                     try:
@@ -461,6 +466,7 @@ class IndexingService:
                             content_snippet=first_content,
                             file_path=file_path,
                         )
+                        _file_tags = ai_result.tags
                         for key, val in {
                             "product": ai_result.product,
                             "capability": ai_result.capability,
@@ -470,7 +476,7 @@ class IndexingService:
                             if val and not metadata.get(key):
                                 metadata[key] = val
                     except Exception:
-                        logger.warning("AI classification failed for %s", file_path, exc_info=True)
+                        logger.warning("Classification failed for %s", file_path, exc_info=True)
 
                 # Callback surfaced by the embedder's tenacity before_sleep hook
                 async def _on_embed_retry(message: str) -> None:
@@ -514,21 +520,35 @@ class IndexingService:
 
                     if len(batch) >= BATCH_SIZE:
                         await self._doc_repo.save_batch(batch)
+                        # Flush pending tags now that their documents are persisted
+                        if self._tag_repo and pending_tags:
+                            for doc_id, tags in pending_tags:
+                                try:
+                                    await self._tag_repo.save_tags(doc_id, tags)
+                                except Exception:
+                                    logger.warning("Failed to save tags for doc %s", doc_id, exc_info=True)
+                            pending_tags.clear()
                         job.documents_processed += len(batch)
                         await self._job_repo.update(job)
-                        # Commit periodically so UI sees progress
                         if self._session:
                             await self._session.commit()
-                        batch.clear()  # Clear list explicitly
-                        gc.collect()  # Force garbage collection to free memory
+                        batch.clear()
+                        gc.collect()
                     
-                    # Clear chunk group data to free memory
                     del texts, embeddings
+
+                # Defer tag saving — tags will be written after the next save_batch
+                if _file_tags and self._tag_repo and batch:
+                    first_doc_in_file = next(
+                        (d for d in reversed(batch) if d.file_path == file_path),
+                        None,
+                    )
+                    if first_doc_in_file:
+                        pending_tags.append((first_doc_in_file.id, _file_tags))
 
                 files_ok += 1
                 job.files_processed += 1
 
-                # Clear processed file data to free memory
                 del chunks
 
             except Exception:
@@ -537,6 +557,14 @@ class IndexingService:
 
         if batch:
             await self._doc_repo.save_batch(batch)
+            # Flush any remaining pending tags
+            if self._tag_repo and pending_tags:
+                for doc_id, tags in pending_tags:
+                    try:
+                        await self._tag_repo.save_tags(doc_id, tags)
+                    except Exception:
+                        logger.warning("Failed to save tags for doc %s", doc_id, exc_info=True)
+                pending_tags.clear()
             job.documents_processed += len(batch)
 
         logger.info(

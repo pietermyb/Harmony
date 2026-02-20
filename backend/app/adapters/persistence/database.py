@@ -53,6 +53,10 @@ async def init_db() -> None:
     """Create tables, enable pgVector extension, and add performance indexes."""
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+
+        # Ensure tag_models is imported so Base.metadata knows about document_tags
+        import app.adapters.persistence.tag_models  # noqa: F401
+
         await conn.run_sync(Base.metadata.create_all)
 
         # Idempotent schema migrations — ADD COLUMN IF NOT EXISTS is safe to
@@ -79,6 +83,31 @@ async def init_db() -> None:
         ]
         for stmt in migrations:
             await conn.execute(text(stmt))
+
+        # document_tags table and indexes (idempotent)
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS document_tags (
+                id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+                tag_type    VARCHAR(50) NOT NULL,
+                tag_value   VARCHAR(255) NOT NULL,
+                confidence  FLOAT DEFAULT 0.5,
+                source      VARCHAR(20) DEFAULT 'heuristic',
+                created_at  TIMESTAMPTZ DEFAULT now()
+            )
+        """))
+        await conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS idx_document_tags_doc "
+            "ON document_tags (document_id)"
+        ))
+        await conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS idx_document_tags_type "
+            "ON document_tags (tag_type, tag_value)"
+        ))
+        await conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_document_tag "
+            "ON document_tags (document_id, tag_type, tag_value)"
+        ))
 
         # Ensure the embedding column accepts the configured dimension.
         # Older schema versions hardcoded vector(1536); read the current

@@ -14,6 +14,7 @@ from app.adapters.persistence.ai_provider_repo import AIProviderRepository
 from app.adapters.persistence.database import get_session
 from app.adapters.persistence.document_repo import DocumentRepositoryPG
 from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
+from app.adapters.persistence.tag_repo import TagRepository
 from app.adapters.persistence.vault_repo import VaultRepositoryPG
 from app.application.ai_provider_service import AIProviderService
 from app.application.classification_service import ClassificationService
@@ -111,6 +112,12 @@ async def get_classification_service(
     return ClassificationService(ai_provider=ai_provider)
 
 
+def get_tag_repo(
+    session: AsyncSession = Depends(get_session),
+) -> TagRepository:
+    return TagRepository(session)
+
+
 def get_memory_service() -> MemoryService:
     client = get_mem0_client()
     if client is not None:
@@ -128,6 +135,7 @@ async def get_indexing_service(
     job_repo: IndexingJobRepositoryPG = Depends(get_job_repo),
     file_discovery: FileDiscovery = Depends(get_file_discovery),
     ai_service: AIProviderService = Depends(get_ai_provider_service),
+    tag_repo: TagRepository = Depends(get_tag_repo),
 ) -> IndexingService:
     embedder = await ai_service.get_embedding_provider()
     ai_provider = await ai_service.get_ai_provider()
@@ -142,4 +150,5 @@ async def get_indexing_service(
         file_discovery=file_discovery,
         repo_cache_dir=settings.REPO_CACHE_DIR,
         classification_service=classification_service,
+        tag_repo=tag_repo,
     )

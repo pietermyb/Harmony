@@ -2,6 +2,8 @@
 
 A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, search, and query knowledge from multiple independent sources — any git-hosted content, wikis, API specs, and more.
 
+![Harmony — Vault Management](docs/assets/Vaults.png)
+
 ## What It Does
 
 - **Multi-vault knowledge management** — register any number of knowledge sources (git repos, local docs, manual entries) and search across all of them or drill into one
@@ -10,6 +12,9 @@ A multi-vault RAG (Retrieval-Augmented Generation) platform for RnD. Index, sear
 - **Version-aware indexing** — automatically detect and index only the latest documentation version per product (configurable per vault)
 - **Structured metadata** — extract product, capability, platform, and content type from file paths for faceted filtering
 - **Web UI** — search, browse documents, manage vaults, add manual knowledge, and trigger re-indexing
+- **Knowledge Graph** — visualize relationships between documents, topics, technologies, entities, and domains across vaults
+
+![Harmony — Knowledge Graph](docs/assets/Graph.png)
 
 ## Tech Stack
 
@@ -42,19 +47,19 @@ Default vaults can be seeded automatically on first start via `seed_vaults.json`
 
 ## Architecture
 
-```
-┌──────────────┐     ┌──────────────────────────────────┐     ┌────────────┐
-│  React UI    │────▶│  FastAPI Backend                  │────▶│ PostgreSQL │
-│  (Vite)      │     │  ├─ /api/vaults     (vault CRUD)  │     │ + pgVector │
-│  port 3001   │     │  ├─ /api/search     (cross-vault) │     │ port 5432  │
-└──────────────┘     │  ├─ /api/documents                │     └────────────┘
-                     │  ├─ /api/knowledge                 │
-┌──────────────┐     │  └─ /mcp  (MCP Server)             │
-│  MCP Clients │────▶│                                    │
-│  (Cursor,    │     │  Background Workers:                │
-│   Claude)    │     │  ├─ per-vault git pull & index      │
-└──────────────┘     │  └─ Docling processing              │
-                     └──────────────────────────────────┘
+```mermaid
+graph LR
+  UI["React UI<br/>(Vite · port 3001)"] --> Backend
+  MCP["MCP Clients<br/>(Cursor, Claude)"] --> Backend
+
+  subgraph Backend["FastAPI Backend"]
+    direction TB
+    API["/api/vaults · /api/search<br/>/api/documents · /api/knowledge"]
+    MCPServer["/mcp (MCP Server)"]
+    Workers["Background Workers<br/>git pull & index · Docling"]
+  end
+
+  Backend --> DB["PostgreSQL 16<br/>+ pgVector · port 5432"]
 ```
 
 ## Documentation

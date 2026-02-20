@@ -129,6 +129,7 @@ async def _build_indexing_service(session, is_cancelled=None, is_paused=None):
     from app.adapters.persistence.ai_provider_repo import AIProviderRepository
     from app.adapters.persistence.document_repo import DocumentRepositoryPG
     from app.adapters.persistence.indexing_job_repo import IndexingJobRepositoryPG
+    from app.adapters.persistence.tag_repo import TagRepository
     from app.adapters.persistence.vault_repo import VaultRepositoryPG
     from app.application.ai_provider_service import AIProviderService
     from app.application.classification_service import ClassificationService
@@ -154,6 +155,7 @@ async def _build_indexing_service(session, is_cancelled=None, is_paused=None):
         repo_cache_dir=settings.REPO_CACHE_DIR,
         session=session,
         classification_service=ClassificationService(ai_provider=ai_provider),
+        tag_repo=TagRepository(session),
         is_cancelled=is_cancelled,
         is_paused=is_paused,
     )
