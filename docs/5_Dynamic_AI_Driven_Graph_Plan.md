@@ -418,18 +418,18 @@ When no AI provider is configured, the heuristic classifier still produces:
 
 #### Story 6.1: Rebuild and end-to-end verification
 
-- [ ] **6.1.1** Rebuild all containers with `podman compose up -d --build`
-- [ ] **6.1.2** Re-index the existing "Documents" vault and verify tags are stored in `document_tags` table
-- [ ] **6.1.3** Re-index the "ShapeShift" API vault and verify tags are extracted from API content
-- [ ] **6.1.4** Verify all five graph views render correctly in the UI
-- [ ] **6.1.5** Verify the concept network view shows meaningful tag clusters
+- [x] **6.1.1** Rebuild all containers with `podman compose up -d --build`
+- [x] **6.1.2** Re-index the existing "Documents" vault and verify tags are stored in `document_tags` table
+- [x] **6.1.3** Re-index the "ShapeShift" API vault and verify tags are extracted from API content
+- [x] **6.1.4** Verify all five graph views render correctly in the UI
+- [x] **6.1.5** Verify the concept network view shows meaningful tag clusters
 
 ---
 
 #### Story 6.2: Search facets backward compatibility
 
-- [ ] **6.2.1** Verify the `/api/search/facets` endpoint still returns facets populated from the legacy columns
-- [ ] **6.2.2** Verify search filtering by product/capability/platform still works for existing documents
+- [x] **6.2.1** Verify the `/api/search/facets` endpoint still returns facets populated from the legacy columns
+- [x] **6.2.2** Verify search filtering by product/capability/platform still works for existing documents
 
 ---
 
